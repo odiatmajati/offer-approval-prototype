@@ -886,11 +886,17 @@ function pageOffers(){
     var waitCol=p? esc(PEOPLE[p.role].role.split("—")[0].trim())+" · "+esc(personForRole(o,p.role).split(" ")[0]) : (ll&&ll.status==="in_review"?"Admin TA · letter review":"—");
     var wDays=p? workingDays(p.pendingSince||p.actedAt||o.createdAt,todayISO()) : 0;
     var waitBadge=p? (wDays>2?'<span class="esc">'+ic("alert",10)+' Escalated</span>':(wDays>=1?'<span class="rem">'+ic("clock",10)+' Reminder</span>':"")) :"";
+    /* VS-06: flag rows the approver can see but not act on yet (earlier steps of their chain) */
+    var roFlag="";
+    if(isApproverRole()&&state.role!=="hop"&&o.status!=="Draft"&&inAnyChain(o,state.role)){
+      if(p&&p.role!==state.role) roFlag=' <span class="badge b-outline" title="You are in this offer\'s chain — read-only until it reaches your step">'+ic("eye",10)+' Read-only · waiting at '+esc(PEOPLE[p.role].role.split("—")[0].trim())+'</span>';
+      else if(!p&&ll&&ll.status==="in_review") roFlag=' <span class="badge b-outline">'+ic("eye",10)+' Read-only · letter review</span>';
+    }
     h+='<tr class="rowlink" data-action="goto-offer" data-id="'+o.id+'"><td><b>'+o.id+'</b></td><td>'+esc(c.name)+'</td><td>'+esc(c.pos)+'</td>'+
-       '<td>'+scenarioBadge(curVer(o).scenario)+'</td><td>'+statusBadge(o.status)+'</td><td>'+waitCol+' '+(waitBadge||"")+'</td><td class="muted">'+fmtD(last?last.ts:o.createdAt)+'</td></tr>';
+       '<td>'+scenarioBadge(curVer(o).scenario)+roFlag+'</td><td>'+statusBadge(o.status)+'</td><td>'+waitCol+' '+(waitBadge||"")+'</td><td class="muted">'+fmtD(last?last.ts:o.createdAt)+'</td></tr>';
   });
   h+='</tbody></table></div>';
-  h+='<div class="mini mt8">VS-06: every approver in the chain sees submitted offers read-only and can act only at their step (the "waiting for you" notification fires at their turn) · drafts are hidden from approvers · Function Heads see their own function only · Head of People sees all ongoing offers · Hiring Manager sees status only. <span class="prdf">VS-06</span></div>';
+  h+='<div class="mini mt8">VS-06: approvers see every submitted offer in their chain — <b>read-only</b> with a "waiting at" indicator until it reaches their step, then they act on it from <b>Approvals → Waiting for me</b>. Drafts are hidden from approvers · Function Heads see their own function only · Head of People sees all ongoing offers · Hiring Manager sees status only. <span class="prdf">VS-06</span></div>';
   return h;
 }
 
@@ -910,6 +916,16 @@ function myLatestApproval(o){
   steps.sort(function(a,b){ return (a.actedAt||"")<(b.actedAt||"")?1:-1; });
   return steps[0]||null;
 }
+/* VS-06: submitted offers in my chain that haven't reached my step yet (read-only). */
+function myUpstream(){
+  return OFFERS.filter(function(o){
+    if(o.status==="Draft") return false;
+    if(!inAnyChain(o,state.role)) return false;
+    var p=pendingStep(o);
+    if(!p) return false;
+    return p.role!==state.role;
+  });
+}
 function pageWaiting(){
   var waiting=myPending(), approved=myApproved();
   var h='<div class="page-head"><div><h1>Approvals</h1><div class="sub">Offer approval requests assigned to you as '+esc(PEOPLE[state.role].role)+'.'+prd("AP-05")+'</div></div>';
@@ -921,7 +937,24 @@ function pageWaiting(){
   h+='<div class="tabs">'+
     '<button class="tab'+(waitTab==="waiting"?" active":"")+'" data-action="wait-tab" data-tab="waiting">'+ic("clock",13)+' Waiting for me <span class="badge b-gray">'+waiting.length+'</span></button>'+
     '<button class="tab'+(waitTab==="approved"?" active":"")+'" data-action="wait-tab" data-tab="approved">'+ic("check",13)+' Approved by me <span class="badge b-gray">'+approved.length+'</span></button>'+
+    (isApproverRole()&&state.role!=="hop"?'<button class="tab'+(waitTab==="upstream"?" active":"")+'" data-action="wait-tab" data-tab="upstream">'+ic("eye",13)+' Upstream (read-only) <span class="badge b-gray">'+myUpstream().length+'</span></button>':"")+
     '</div>';
+  if(waitTab==="upstream"&&state.role!=="hop"){
+    /* VS-06: offers in my chain that haven't reached my step yet */
+    var ups=myUpstream();
+    h+='<div class="alert info">'+ic("info")+'<div><b>Upstream (read-only).</b> These submitted offers are in your approval chain but are still at an earlier step. You can follow their status; you act only when they reach your step (the "waiting for you" notification fires then). '+prd("VS-06")+'</div></div>';
+    h+='<div class="card"><table class="table"><thead><tr><th>Offer</th><th>Candidate</th><th>Position</th><th>Scenario</th><th>Status</th><th>Waiting at</th><th></th></tr></thead><tbody>';
+    if(!ups.length) h+='<tr><td colspan="7" class="empty"><div class="big">👀</div>Nothing upstream right now — every offer in your chain is waiting on you or already past your step.</td></tr>';
+    ups.forEach(function(o){
+      var c=CANDS[o.candidateId], p=pendingStep(o);
+      h+='<tr class="rowlink" data-action="goto-offer" data-id="'+o.id+'"><td><b>'+o.id+'</b></td><td>'+esc(c.name)+'</td><td>'+esc(c.pos)+'</td>'+
+         '<td>'+scenarioBadge(curVer(o).scenario)+' <span class="badge b-outline">'+ic("eye",10)+' read-only</span></td><td>'+statusBadge(o.status)+'</td>'+
+         '<td class="mini">'+(p?esc(PEOPLE[p.role].role):"—")+'</td>'+
+         '<td><a class="btn btn-outline btn-sm" href="#/offer/'+o.id+'">'+ic("eye")+' Open (read-only)</a></td></tr>';
+    });
+    h+='</tbody></table></div>';
+    return h;
+  }
   if(waitTab==="approved"){
     h+='<div class="card"><table class="table"><thead><tr><th>Offer</th><th>Candidate</th><th>Position</th><th>Scenario</th><th>You approved</th><th>Current status</th><th></th></tr></thead><tbody>';
     if(!approved.length) h+='<tr><td colspan="7" class="empty"><div class="big">✅</div>You have not approved any offers yet.</td></tr>';
