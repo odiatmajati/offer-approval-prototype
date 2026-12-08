@@ -353,6 +353,10 @@ var APPROVER_MAP={
   "Technology":{fh:"Hendra Gunawan",clevel:"—",pp:"Sarah Lim",n1fh:"Yusuf Maulana (Senior Lead, Tech)",n1email:"yusuf.maulana@astronauts.id"}
 };
 
+/* C-Level exception settings (AE-03/§8.4, PRD v0.4): admin-managed, effective-dated.
+   Defaults per the current policy; Admin can change them in Function Setup. */
+var EXEMPT_FUNCS=["Channel Operations","Customer Growth & Marketing","Private Label","Product Data & Demand Supply","Technology"];
+var EXEMPT_CUTOFF="D";
 var RULES=[
   {id:"R1",when:"Contract is Freelance / Internship",chain:"Sr. Lead PGX → Function Head",note:"No C-Level · Freelance Extension & MT Ops excluded for now",effective:"2026-11-01",changedBy:"Lina Kartika"},
   {id:"R2",when:"Standard Offer",chain:"Sr. Lead PGX → Function Head → C-Level *",note:"* skipped when C-Level exception applies",effective:"2026-11-01",changedBy:"Lina Kartika"},
@@ -557,7 +561,7 @@ function pageAllowed(key){
   var map={
     offers: ["ta","lead_ta","sr_lead_ta","sr_lead_pgx","pp","fh","c_level","cofounder","hop","hm","admin"],
     waiting: ["sr_lead_ta","sr_lead_pgx","pp","fh","c_level","cofounder","hop"],
-    letterReviews: ["lead_ta"],
+    letterReviews: ["lead_ta","sr_lead_ta"],
     letters: ["people_ops"],
     candidates:["ta","lead_ta","sr_lead_ta","sr_lead_pgx","pp","fh","c_level","hm","admin"],
     offerNew:["ta"],
@@ -582,12 +586,11 @@ function salaryHiddenNote(){ return ["hm"].indexOf(state.role)>=0 ? '<div class=
 function computeScenario(v,req){
   var ss=reqSs(req), top=Math.max(v.offerMin||0,v.offerMax||0);
   var sug=gradeFor(top,ss), hire=letterOf(v.assessed);
-  var f={overBudget:false,aboveGrade:false,belowGrade:false,overSLA:false,minWage:false,crossesGrades:false};
+  var f={overBudget:false,aboveGrade:false,belowGrade:false,overSLA:false,minWage:false,crossesGrades:false,onBoundary:false};
   var scenario="standard";
   if(sug){
-    /* PRD §7.3: compare ASSESSED level vs APPROVED requisition grade.
-       Same level + above budget/range = Compensation Deviation.
-       Different level = Role Re-leveling. */
+    /* PRD §7.3 (v0.4): compare the ASSESSED grade's tier vs the APPROVED requisition grade tier.
+       Same tier + above budget/range = Compensation Deviation. Different tier = Role Re-leveling. */
     var reqL=letterOf(req.grade);
     if(hire===reqL){ scenario = top<=req.compMax ? "standard" : "comp_deviation"; }
     else { scenario="re_leveling"; }
@@ -598,10 +601,12 @@ function computeScenario(v,req){
     if(sugL2>hire) f.aboveGrade=true;
     if(sugL2<hire) f.belowGrade=true; }
   if(workingDays(req.openDate,todayISO())>req.sla) f.overSLA=true;
-  if(["PKWTT","PKWTT with ESOP"].indexOf(v.contractType)>=0||v.contractType.indexOf("PKWT")===0){
+  if(["PKWTT","PKWTT with ESOP"].indexOf(v.contractType)>=0||String(v.contractType||"").indexOf("PKWT")===0){
     if(top<umpFor(v.location||req.loc)) f.minWage=true; }
   if(v.offerMax&&v.offerMin&&v.offerMin<v.offerMax){ var g1=letterOf(gradeFor(v.offerMin,ss)), g2=letterOf(gradeFor(v.offerMax,ss));
     if(g1&&g2&&g1!==g2) f.crossesGrades=true; }
+  /* VA-02 (v0.4): a number exactly on a grade boundary counts as the higher grade — warn. */
+  if(sug&&ss&&SS_CODES[ss]&&SS_CODES[ss].ranges[sug]&&top===SS_CODES[ss].ranges[sug].min) f.onBoundary=true;
   return {scenario:scenario,sug:sug,flags:f};
 }
 function chainFor(v,offer){
@@ -615,11 +620,11 @@ function chainFor(v,offer){
   else if(sc==="comp_deviation"){ push("sr_lead_ta"); push("sr_lead_pgx"); push("hop"); push("fh"); }
   else if(sc==="re_leveling"){ push("pp"); push("fh"); push("sr_lead_pgx"); push("hop"); }
   var hireLetter=letterOf(v.assessed);
-  var exemptFn=["Channel Operations","Customer Growth & Marketing","Private Label","Product Data & Demand Supply","Technology"];
+  /* C-Level exception is an admin setting (AE-03, v0.4): list of functions + grade tier cutoff */
   if(FREELANCE_FAMILY.indexOf(ft)<0){
     var gi="ABCDE".indexOf(hireLetter);
-    if(gi>3){ push("c_level"); }           /* grade E and above: C-Level required */
-    else if(exemptFn.indexOf(offer.fn)>=0){ steps.push(st(order++,"c_level","skipped",null,null,{note:"C-Level exception: hire grade "+v.assessed+" (≤ D) in "+offer.fn})); }
+    if(gi>"ABCDE".indexOf(EXEMPT_CUTOFF)){ push("c_level"); }   /* above the cutoff: C-Level required */
+    else if(EXEMPT_FUNCS.indexOf(offer.fn)>=0){ steps.push(st(order++,"c_level","skipped",null,null,{note:"C-Level exception: hire grade "+v.assessed+" (≤ "+EXEMPT_CUTOFF+") in "+offer.fn})); }
     else { push("c_level"); }
   }
   if((v.esop&&v.esop.on)||(v.signOn&&v.signOn.on)){ push("cofounder"); }
@@ -697,7 +702,7 @@ function renderSidebar(){
   if(showCands) h+=navItem("users","Candidates","#/candidates",route.indexOf("#/candidate")===0,false);
   if(showOffers) h+=navItem("wallet","Offers","#/offers",route.indexOf("#/offer")===0&&route.indexOf("/new")<0,true);
   if(showWait) h+=navItem("bell","Approvals","#/waiting",route==="#/waiting",false,true);
-  if(state.role==="lead_ta"){ var olN=OFFERS.filter(function(o){var l=letterCurrent(o);return l&&l.status==="in_review";}).length; h+=navItem("file","Letter Reviews"+(olN?' <span class="badge b-amber" style="margin-left:6px">'+olN+'</span>':""),"#/letter-reviews",route==="#/letter-reviews",false,false); }
+  if(["lead_ta","sr_lead_ta"].indexOf(state.role)>=0){ var olN=OFFERS.filter(function(o){var l=letterCurrent(o);return l&&l.status==="in_review";}).length; h+=navItem("file","Letter Reviews"+(olN?' <span class="badge b-amber" style="margin-left:6px">'+olN+'</span>':""),"#/letter-reviews",route==="#/letter-reviews",false,false); }
   if(showLetters) h+=navItem("file","Offer Letters","#/letters",route==="#/letters",false,true);
   h+='</div>';
   h+='<div class="sb-group"><div class="glabel">Floop</div>'+navItem("heart","Reviews","",false,true)+navItem("calendar","Review Cycles","",false,true)+'</div>';
@@ -759,11 +764,12 @@ function scenarioBadge(sc){
 function flagChips(v){
   var f=v.flags||{}, out=[];
   if(f.overBudget) out.push('<span class="badge b-amber">Over budget</span>');
-  if(f.aboveGrade) out.push('<span class="badge b-amber">Above grade range</span>');
-  if(f.belowGrade) out.push('<span class="badge b-amber">Below grade range</span>');
+  if(f.aboveGrade) out.push('<span class="badge b-amber">Above grade tier range</span>');
+  if(f.belowGrade) out.push('<span class="badge b-amber">Below grade tier range</span>');
   if(f.overSLA) out.push('<span class="badge b-red">Over SLA</span>');
   if(f.minWage) out.push('<span class="badge b-red">Below minimum wage</span>');
-  if(f.crossesGrades) out.push('<span class="badge b-amber">Range crosses 2 grades</span>');
+  if(f.crossesGrades) out.push('<span class="badge b-amber">Range crosses 2 grade tiers</span>');
+  if(f.onBoundary) out.push('<span class="badge b-amber">Exactly on a grade boundary (counts as the higher grade)</span>');
   if(v.policyException) out.push('<span class="badge b-red">Policy exception</span>');
   return out.join("");
 }
@@ -787,7 +793,8 @@ function gradeLadder(ss,amount,target){
 function prd(t){ return '<span class="prdf">'+t+'</span>'; }
 function field(label,inner){ return '<div class="field"><span class="label">'+label+'</span>'+inner+'</div>'; }
 function docList(docs,readonly){
-  var items=[["refcheck","Reference check PDF",true],["payslips","3 latest payslips",true],["ktp","KTP",true],["certificate","Certificate / ijazah",true],["pddikti","PDDikti screenshot",true],["coe","Certificate of Employment (Ground Ops only)",false]];
+  /* OA-07 (v0.4): only the reference check PDF and KTP are required; the rest are optional. */
+  var items=[["refcheck","Reference check PDF",true],["payslips","3 latest payslips",false],["ktp","KTP",true],["certificate","Certificate / ijazah",false],["pddikti","PDDikti screenshot",false],["coe","Certificate of Employment (Ground Ops only)",false]];
   return items.map(function(it){
     var stt=docs?(docs[it[0]]||"na"):"na"; var missing=stt==="missing";
     return '<div class="doc">'+(stt==="ok"?'<span class="ok">'+ic("check")+'</span>':missing?'<span class="miss">'+ic("alert")+'</span>':'<span class="muted">'+ic("x")+'</span>')+
@@ -829,34 +836,30 @@ function stepRow(o,step,curVerObj){
 
 /* ── 13. Page: Offers list (VS-02) ────────────────────────────── */
 var listFilter={status:"",fn:"",q:""};
-/* PRD update: Function Head sees an offer only after Sr. Lead PGX approved it
-   (or when it is currently waiting on the Function Head step, e.g. re-leveling). */
-function fhCanSee(o){
-  var v=curVer(o);
-  var pgxApproved=v.chain.some(function(s){ return s.role==="sr_lead_pgx"&&s.status==="approved"; });
-  var fhApproved=v.chain.some(function(s){ return s.role==="fh"&&s.status==="approved"; });
-  var first=pendingStep(o);
-  var atFh=first&&first.role==="fh";
-  /* Re-leveling: Function Head reviews BEFORE Sr. Lead PGX (PRD §8.4),
-     so the FH keeps visibility of re-leveling offers they own. */
-  return pgxApproved||atFh||(v.scenario==="re_leveling"&&fhApproved);
+/* VS-06 (PRD v0.4): one visibility rule for all approvers — submitted offers are
+   visible read-only to anyone in the chain (drafts hidden), action only at their step.
+   Function Heads: own function only. Head of People: all ongoing offers. */
+function inAnyChain(o,role){ return o.versions.some(function(v){ return (v.chain||[]).some(function(s){ return s.role===role; }); }); }
+function approverSees(o){
+  var r=state.role;
+  if(o.status==="Draft") return ["lead_ta","admin","hop"].indexOf(r)>=0;
+  if(r==="hop") return true;
+  if(r==="fh") return o.fn===PEOPLE.fh.fn;
+  return inAnyChain(o,r);
 }
 function canViewOffer(o){
   var r=state.role;
-  if(["fh","pp","c_level"].indexOf(r)>=0&&o.fn!==PEOPLE[r].fn) return false;
-  if(r==="fh"&&!fhCanSee(o)) return false;
-  if(r==="hm"&&o.fn!==PEOPLE.hm.fn) return false;
-  if(r==="cofounder"&&!o.versions.some(function(v){return (v.esop&&v.esop.on)||(v.signOn&&v.signOn.on);})) return false;
-  return true;
+  if(r==="ta") return o.taOwner==="ta";
+  if(["lead_ta","admin"].indexOf(r)>=0) return true;
+  if(r==="hm") return o.fn===PEOPLE.hm.fn;
+  if(r==="people_ops") return o.letters.some(function(l){ return l.status==="signed"; });
+  return approverSees(o);
 }
 function visibleOffers(){
   var r=state.role;
   return OFFERS.filter(function(o){
-    if(["fh","pp","c_level","hm"].indexOf(r)>=0) if(o.fn!==PEOPLE[r].fn) return false;
-    if(r==="sr_lead_pgx"&&o.status==="Draft") return false;
-    if(r==="fh"&&!fhCanSee(o)) return false;
-    if(r==="cofounder"&&!o.versions.some(function(v){return (v.esop&&v.esop.on)||(v.signOn&&v.signOn.on);})) return false;
     if(r==="ta"&&o.taOwner!=="ta") return false;
+    if(r!=="ta"&&["lead_ta","admin"].indexOf(r)<0&&!canViewOffer(o)) return false;
     if(listFilter.status&&o.status!==listFilter.status) return false;
     if(listFilter.fn&&o.fn!==listFilter.fn) return false;
     if(listFilter.q){ var c=CANDS[o.candidateId];
@@ -880,14 +883,14 @@ function pageOffers(){
   rows.forEach(function(o){
     var c=CANDS[o.candidateId], p=pendingStep(o), last=AUDIT.find(function(a){return a.offerRef===o.id;});
     var ll=letterCurrent(o);
-    var waitCol=p? esc(PEOPLE[p.role].role.split("—")[0].trim())+" · "+esc(personForRole(o,p.role).split(" ")[0]) : (ll&&ll.status==="in_review"?"Lead TA · letter review":"—");
+    var waitCol=p? esc(PEOPLE[p.role].role.split("—")[0].trim())+" · "+esc(personForRole(o,p.role).split(" ")[0]) : (ll&&ll.status==="in_review"?"Admin TA · letter review":"—");
     var wDays=p? workingDays(p.pendingSince||p.actedAt||o.createdAt,todayISO()) : 0;
     var waitBadge=p? (wDays>2?'<span class="esc">'+ic("alert",10)+' Escalated</span>':(wDays>=1?'<span class="rem">'+ic("clock",10)+' Reminder</span>':"")) :"";
     h+='<tr class="rowlink" data-action="goto-offer" data-id="'+o.id+'"><td><b>'+o.id+'</b></td><td>'+esc(c.name)+'</td><td>'+esc(c.pos)+'</td>'+
        '<td>'+scenarioBadge(curVer(o).scenario)+'</td><td>'+statusBadge(o.status)+'</td><td>'+waitCol+' '+(waitBadge||"")+'</td><td class="muted">'+fmtD(last?last.ts:o.createdAt)+'</td></tr>';
   });
   h+='</tbody></table></div>';
-  h+='<div class="mini mt8">Per role: Function Heads see only their function and only offers already approved by Sr. Lead PGX (re-leveling: Function Head reviews before Sr. Lead PGX) · Sr. Lead PGX sees submitted offers only (no drafts) · People Partners and C-Levels see their function only · Hiring Manager sees status only · Co-Founder sees ESOP/sign-on offers. <span class="prdf">VS-03</span></div>';
+  h+='<div class="mini mt8">VS-06: every approver in the chain sees submitted offers read-only and can act only at their step (the "waiting for you" notification fires at their turn) · drafts are hidden from approvers · Function Heads see their own function only · Head of People sees all ongoing offers · Hiring Manager sees status only. <span class="prdf">VS-06</span></div>';
   return h;
 }
 
@@ -945,7 +948,7 @@ function pageWaiting(){
       '<a class="btn btn-outline btn-sm" href="#/offer/'+o.id+'">'+ic("eye")+' Review</a>'+
       '<button class="btn btn-primary btn-sm" data-action="approve-step" data-id="'+o.id+'">'+ic("check")+' Approve</button></div></div></div>';
   });
-  h+='<div class="mini mt8">After you approve, the offer moves to <b>Approved by me</b> (it is not removed). Approvals from email use a secure one-time link that expires (72h), then confirms in the ATS. '+prd("AP-03")+' · Reminders after 1 working day, escalation to TA and Lead TA after 2. '+prd("AP-07")+'</div>';
+  h+='<div class="mini mt8">After you approve, the offer moves to <b>Approved by me</b> (it is not removed). Approvals from email use a secure one-time link that expires (72h), then confirms in the ATS. '+prd("AP-03")+' · Reminders after 1 working day, escalation to TA and Admin TA after 2. '+prd("AP-07")+'</div>';
   return h;
 }
 
@@ -954,9 +957,9 @@ var olTab="pending";
 function olPending(){ return OFFERS.filter(function(o){ var l=letterCurrent(o); return l&&l.status==="in_review"; }); }
 function olReviewed(){ return OFFERS.filter(function(o){ var l=letterCurrent(o); return l&&l.reviewedBy; }); }
 function pageLetterReviews(){
-  if(state.role!=="lead_ta") return '<div class="card"><div class="empty">Only the Lead TA reviews offer letters.</div></div>';
+  if(["lead_ta","sr_lead_ta"].indexOf(state.role)<0) return '<div class="card"><div class="empty">Only Admin TA (Lead TA or Senior Lead TA) reviews offer letters.</div></div>';
   var pend=olPending(), rev=olReviewed();
-  var h='<div class="page-head"><div><h1>Offer Letter Reviews</h1><div class="sub">A dedicated queue for OL drafts — separate from offer approvals. '+prd("OL-13","OL-14")+'</div></div></div>';
+  var h='<div class="page-head"><div><h1>Offer Letter Reviews</h1><div class="sub">A dedicated queue for OL drafts — separate from offer approvals. Any Admin TA (Lead TA or Senior Lead TA) can review; letters submitted by 16:00 are reviewed the same day. '+prd("OL-13","OL-14")+'</div></div></div>';
   h+='<div class="tabs">'+
     '<button class="tab'+(olTab==="pending"?" active":"")+'" data-action="ol-tab" data-tab="pending">'+ic("clock",13)+' Pending review <span class="badge b-gray">'+pend.length+'</span></button>'+
     '<button class="tab'+(olTab==="reviewed"?" active":"")+'" data-action="ol-tab" data-tab="reviewed">'+ic("check",13)+' Reviewed <span class="badge b-gray">'+rev.length+'</span></button></div>';
@@ -967,9 +970,12 @@ function pageLetterReviews(){
       var l=letterCurrent(o), c=CANDS[o.candidateId];
       h+='<tr><td><b>'+o.id+'</b></td><td>'+esc(c.name)+'</td><td>'+l.id+'</td><td class="mini">'+esc(l.template)+'</td><td>'+letterStatusChip(l.status)+'</td>'+
         '<td class="mini">'+fmtDT(l.reviewedAt||l.sentAt)+'</td><td class="mini">'+esc(l.reviewComment||"—")+'</td>'+
-        '<td><button class="btn btn-outline btn-sm" data-action="preview-letter" data-id="'+o.id+'" data-l="'+l.id+'">'+ic("eye")+' Preview</button></td></tr>';
+        '<td><div class="flex"><button class="btn btn-outline btn-sm" data-action="preview-letter" data-id="'+o.id+'" data-l="'+l.id+'">'+ic("eye")+' Preview</button>'+
+        (["approved","sent","viewed","signed"].indexOf(l.status)>=0?'<button class="btn btn-ghost btn-sm" data-action="download-letter" data-id="'+o.id+'">'+ic("download")+' PDF</button>':"")+
+        (l.status==="approved"?'<button class="btn btn-primary btn-sm" data-action="manual-ol-email" data-id="'+o.id+'">'+ic("mail")+' Send OL email (OL-17)</button>':"")+
+        '</div></td></tr>';
     });
-    h+='</tbody></table><div class="hint mt8">Reviewed letters stay here for reference (approved → auto-sent, changes requested → back to TA). '+prd("OL-15")+'</div></div>';
+    h+='</tbody></table><div class="hint mt8">Reviewed letters stay here for reference (approved → auto-sent or the manual path in OL-17; changes requested → back to TA). '+prd("OL-15","OL-17")+'</div></div>';
     return h;
   }
   h+='<div class="card"><table class="table"><thead><tr><th>Offer</th><th>Candidate</th><th>Letter</th><th>Contract</th><th>Offer</th><th>Generated</th><th></th></tr></thead><tbody>';
@@ -1138,11 +1144,12 @@ function pageOfferBody(o,embedded){
   }
   /* offer letter panel (Phase 2) */
   var latestL=letterCurrent(o);
-  if(state.role==="lead_ta"&&latestL&&latestL.status==="in_review"){
-    h+='<div class="card mb16" style="border-color:#fcd34d"><div class="card-h"><h3>'+ic("file")+' Letter review needed</h3>'+letterStatusChip(latestL.status)+'</div><div class="card-b"><div class="mini mb8">'+esc(latestL.id)+' · '+esc(CANDS[o.candidateId].name)+' · '+esc(latestL.template)+'</div>'+
+  if(["lead_ta","sr_lead_ta"].indexOf(state.role)>=0&&latestL&&latestL.status==="in_review"){
+    h+='<div class="card mb16" style="border-color:#fcd34d"><div class="card-h"><h3>'+ic("file")+' Letter review needed</h3>'+letterStatusChip(latestL.status)+'<span class="right mini">Admin TA review — Lead TA or Senior Lead TA</span></div><div class="card-b"><div class="mini mb8">'+esc(latestL.id)+' · '+esc(CANDS[o.candidateId].name)+' · '+esc(latestL.template)+'</div>'+
       '<div class="flex"><button class="btn btn-outline" data-action="review-letter" data-id="'+o.id+'">'+ic("eye")+' Review PDF</button>'+
-      '<button class="btn btn-success" data-action="letter-approve" data-id="'+o.id+'">'+ic("check")+' Approve &amp; send via PandaDoc</button></div>'+
-      '<div class="hint mt8">Approve → auto-send via PandaDoc with CC by grade. '+prd("OL-14")+'</div></div></div>';
+      '<button class="btn btn-success" data-action="letter-approve" data-id="'+o.id+'">'+ic("check")+' Approve &amp; send via PandaDoc</button>'+
+      '<button class="btn btn-outline" data-action="letter-approve-manual" data-id="'+o.id+'">'+ic("download")+' Approve → manual send (OL-17)</button></div>'+
+      '<div class="hint mt8">Approve → auto-send via PandaDoc with CC by grade tier, or the manual path (download → PandaDoc by hand → OL email from the ATS). '+prd("OL-14","OL-17")+'</div></div></div>';
   }
   if(taOwns(o)){
     if(!o.letters.length||o.renegotiating){
@@ -1191,7 +1198,13 @@ function pageOfferBody(o,embedded){
     h+='<div class="card mb16" style="border-color:#ddbafe"><div class="card-h"><h3>'+ic("refresh")+' Post-signing actions</h3><span class="right mini">before first day only '+prd("RV-07")+'</span></div><div class="card-b"><div class="flex">'+
       '<button class="btn btn-primary" data-action="reopen-offer" data-id="'+o.id+'">'+ic("refresh")+' Re-open offer for renegotiation</button>'+
       '<button class="btn btn-danger" data-action="cancel-join" data-id="'+o.id+'">'+ic("x")+' Candidate cancelled join</button></div>'+
-      '<div class="hint mt8">Within the approved range → new OL only (no re-approval). Outside range / different grade → new offer version + re-approval. Old signed letter is kept as <b>Superseded</b>.</div></div></div>';
+      '<div class="hint mt8">Within approved range + same grade tier → <b>light re-approval</b> (Sr. Lead PGX → Function Head) with an FYI to earlier approvers, then a new OL. Outside range / different grade tier / changed contract type, ESOP or sign-on → new version + full re-approval. Old signed letter is kept as <b>Superseded</b>.</div></div></div>';
+  }
+  if(taOwns(o)&&o.status==="Letter Signed"&&!o.renegotiating&&!beforeJoin){
+    h+='<div class="card mb16" style="border-color:#fca5a5"><div class="card-h"><h3>'+ic("alert")+' First day has passed</h3><span class="right mini">'+prd("RV-08")+'</span></div><div class="card-b">'+
+      '<div class="mini mb8">The first day ('+fmtD(lastL&&lastL.firstDay)+') has passed. If the person never showed up, record a No-show — the PandaDoc document is voided, People Ops is told to stop onboarding, the Hiring ID is released, and its open date resets to the event date.</div>'+
+      '<button class="btn btn-danger" data-action="no-show" data-id="'+o.id+'">'+ic("x")+' Record No-show</button>'+
+      '<div class="hint mt8">Renegotiation is only possible before the first day; after it, use No-show or the amendment path.</div></div></div>';
   }
   if(taOwns(o)&&(o.status==="Approved"||o.status==="In Review"||o.status==="Pending Approval"||o.status==="Verbal Accepted"||o.status==="Letter Sent")){
     h+='<div class="card"><div class="card-b"><div class="flex"><button class="btn btn-outline btn-sm" data-action="withdraw" data-id="'+o.id+'">'+ic("x")+' Withdraw offer</button>'+
@@ -1223,13 +1236,21 @@ function pageOfferBody(o,embedded){
 function pageOffer(id){
   var o=findOffer(id); if(!o) return '<div class="empty">Offer not found.</div>';
   if(!canViewOffer(o))
-    return '<div class="empty">This offer is not visible to your role yet'+(state.role==="fh"?" — the Function Head sees an offer only after Sr. Lead PGX approval, and only for their own function":"")+'. <span class="prdf">VS-03</span></div>';
+    return '<div class="empty">This offer is not visible to your role.'+(state.role!=="ta"&&state.role!=="lead_ta"&&state.role!=="admin"&&state.role!=="hop"&&state.role!=="hm"?" Only approvers in its chain see submitted offers read-only (VS-06) - drafts are hidden.":"")+' <span class="prdf">VS-06</span></div>';
   var c=CANDS[o.candidateId];
   var h='<div class="page-head"><a class="btn btn-ghost btn-sm" href="#/candidate/'+o.candidateId+'">'+ic("back")+' '+esc(c.name)+'</a></div>';
   h+='<div class="page-head"><div><h1>'+o.id+' <span style="font-weight:400;color:var(--muted)">· '+esc(c.pos)+'</span></h1>'+
     '<div class="sub flex">'+statusBadge(o.status)+scenarioBadge(curVer(o).scenario)+flagChips(curVer(o))+(o.renegotiating?'<span class="badge b-purple">Renegotiating</span>':"")+'</div></div>'+
     '<div class="actions">'+(taOwns(o)&&curVer(o).chain.length?'<a class="btn btn-outline" href="#/req/'+o.reqId+'">'+ic("briefcase")+' Requisition</a>':"")+'</div></div>';
   h+=salaryHiddenNote();
+  /* VS-06: approvers in the chain see read-only until the offer reaches their step */
+  if(o.status!=="Draft"&&isApproverRole()&&!isPendingApprover(o)&&inAnyChain(o,state.role)&&state.role!=="hop"){
+    var nx=pendingStep(o);
+    h+='<div class="alert info mb16">'+ic("eye")+'<div><b>Read only</b> — you are in this offer\'s approval chain, but it is waiting at '+(nx?'<b>'+esc(PEOPLE[nx.role].role)+'</b>':"another step")+'. You can act when it reaches your step; the "waiting for you" notification fires then. '+prd("VS-06")+'</div></div>';
+  }
+  if(state.role==="hop"&&o.status!=="Draft"&&o.status!=="Letter Signed"&&o.status!=="Join Cancelled"&&o.status!=="Candidate Declined"){
+    h+='<div class="alert info mb16">'+ic("eye")+'<div>Head of People sees all ongoing offers (read-only unless a step is yours). '+prd("VS-06")+'</div></div>';
+  }
   h+=pageOfferBody(o,false);
   return h;
 }
@@ -1251,7 +1272,8 @@ function livePanel(f,cid){
   if(chips) h+='<div class="flags">'+chips+'</div>';
   if(res.scenario!=="standard"&&res.scenario!=="manual") h+='<div class="alert warn mt8" style="margin-bottom:0">'+ic("alert")+'<div>Justification required — “the candidate asked for more” alone is not enough. '+prd("GS-06")+'</div></div>';
   if(fl.minWage) h+='<div class="alert err mt8" style="margin-bottom:0">'+ic("alert")+'<div><b>Blocked:</b> PKWT/PKWTT salary must meet UMP/UMK for '+esc(v.location)+' ('+idr(umpFor(v.location))+'). '+prd("VA-01")+'</div></div>';
-  if(fl.crossesGrades) h+='<div class="alert warn mt8" style="margin-bottom:0">'+ic("alert")+'<div>Warning: this range crosses two grades — expect questions from approvers. '+prd("VA-02")+'</div></div>';
+  if(fl.crossesGrades) h+='<div class="alert warn mt8" style="margin-bottom:0">'+ic("alert")+'<div>Warning: this range crosses two grade tiers — expect questions from approvers. '+prd("VA-02")+'</div></div>';
+  if(fl.onBoundary) h+='<div class="alert warn mt8" style="margin-bottom:0">'+ic("alert")+'<div>The number sits exactly on a grade boundary — it counts as the <b>higher</b> grade; a justification is expected. '+prd("VA-02")+'</div></div>';
   if(fl.overSLA&&!f.challenges.value.trim()) h+='<div class="alert warn mt8" style="margin-bottom:0">'+ic("alert")+'<div>Position is over SLA — “Hiring challenges” is required. '+prd("VA-03")+'</div></div>';
   if(res.scenario==="manual") h+='<div class="alert warn mt8" style="margin-bottom:0">'+ic("alert")+'<div>SS data not available — TA picks the scenario manually; approvers will see “scenario picked manually”. '+prd("GS-10")+'</div></div>';
   return h;
@@ -1305,10 +1327,10 @@ function pageOfferNew(qs){
     field("Automation check",'<input class="input" name="automation" placeholder="Could this be automated instead?">')+'</div>'+
     field("Upcoming projects",'<input class="input" name="projects" placeholder="optional">')+'</fieldset>';
   h+='<fieldset><legend>F · Documents '+prd("OA-07")+'</legend>'+
-    [["refcheck","Reference check PDF"],["payslips","3 latest payslips"],["ktp","KTP"],["certificate","Certificate / ijazah"],["pddikti","PDDikti screenshot"]].map(function(it){
-      return '<div class="doc"><input type="checkbox" class="doc-ck" data-doc="'+it[0]+'" checked><span class="nm">'+it[1]+'</span><input type="text" class="doc-reason" data-reason="'+it[0]+'" placeholder="Reason if missing" style="display:none;max-width:240px"><span class="badge b-green doc-badge">Uploaded</span></div>';
+    [["refcheck","Reference check PDF",true],["payslips","3 latest payslips",false],["ktp","KTP",true],["certificate","Certificate / ijazah",false],["pddikti","PDDikti screenshot",false]].map(function(it){
+      return '<div class="doc"><input type="checkbox" class="doc-ck" data-doc="'+it[0]+'" data-required="'+(it[2]?"1":"0")+'" checked><span class="nm">'+it[1]+(it[2]?' <span class="badge b-red" style="font-size:9px">required</span>':' <span class="mini muted">optional</span>')+'</span><input type="text" class="doc-reason" data-reason="'+it[0]+'" placeholder="Reason if missing" style="display:none;max-width:240px"><span class="badge b-green doc-badge">Uploaded</span></div>';
     }).join("")+
-    '<div class="hint">Uncheck a doc to mark it missing — submit is blocked until a reason is given.</div></fieldset>';
+    '<div class="hint">Only the reference check PDF and KTP are required — the rest are optional. Submit is blocked only when a required file is missing without a reason. '+prd("OA-07")+'</div></fieldset>';
   h+='<div id="form-errors"></div>';
   h+='<div class="card"><div class="card-b"><div class="flex">'+
     '<button type="button" class="btn btn-primary" data-action="submit-offer" data-cand="'+cid+'">'+ic("send")+' Submit for approval</button>'+
@@ -1343,7 +1365,7 @@ function pageLetter(id){
   var defAdjM=d.adjustmentMonths||0, defAdjD=d.adjustmentDays||0;
   var defPay=d.paymentType&&d.paymentType!=="—"?d.paymentType:"Monthly";
   var defPlace=d.placeDob||"", defNik=d.nik||"", defSchool=d.school||"", defRem=d.remarks||"";
-  var n1=APPROVER_MAP[o.fn]?APPROVER_MAP[o.fn].n1email||"":"";
+  var n1=d.n1Email||""; /* OL-02 (v0.4): N-1 blank by default — TA fills or confirms it on the OL */
   var ss=reqSs(req), ssd=ss?SS_CODES[ss]:null;
   var isFlat=(grp==="FREELANCE"||grp==="INTERN");
   var meal=isFlat?0:(ssd?ssd.meal:0), trans=isFlat?0:(ssd?ssd.transport:0);
@@ -1372,7 +1394,7 @@ function pageLetter(id){
       field("School / University",'<input class="input" name="school" placeholder="e.g. Universitas Indonesia" value="'+esc(defSchool)+'">')+'</div></fieldset>';
   }
   h+=field("Remarks",'<input class="input" name="remarks" placeholder="optional — e.g. candidate joins immediately, review urgently" value="'+esc(defRem)+'">');
-  h+=field("N-1 Function Head email (letter CC)",'<input class="input" value="'+esc(n1)+'" readonly>');
+  h+=field("N-1 Function Head email (letter CC) — blank by default, fill or confirm "+prd("OL-02"),'<input class="input" name="n1Email" value="'+esc(n1)+'" placeholder="e.g. ardi.nugraha@astronauts.id (N-1 source TBD with OD)">');
   h+=field("Exception reason (only if a date check fails)",'<input class="input" name="exceptionReason" placeholder="e.g. candidate can join immediately — approved by Head of People" value="'+esc(d.exception||"")+'">');
   h+='</fieldset>';
   h+='<fieldset><legend>Auto from the approved offer '+prd("OL-03","OL-04")+'</legend><dl class="kv">'+
@@ -1410,7 +1432,8 @@ function letterFormValues(o,f){
   var end="";
   if(firstDay&&months){ var p=firstDay.split("-"); var d=new Date(Date.UTC(+p[0],+p[1]-1,+p[2])); d.setUTCMonth(d.getUTCMonth()+months+adjM); d.setUTCDate(d.getUTCDate()+adjD-1); end=d.toISOString().slice(0,10); }
   return {grp:grp,offerDate:offerDate,firstDay:firstDay,sign:sign,months:months,adjM:adjM,adjD:adjD,returnDate:ret,contractEnd:end,
-    paymentType:f.paymentType?f.paymentType.value:"—",remarks:(f.remarks?f.remarks.value:"").trim(),
+    paymentType:f.paymentType?f.paymentType.value:"-",remarks:(f.remarks?f.remarks.value:"").trim(),
+    n1Email:(f.n1Email?f.n1Email.value:"").trim(),
     placeDob:(f.placeDob?f.placeDob.value:"").trim(),nik:(f.nik?f.nik.value:"").trim(),school:(f.school?f.school.value:"").trim(),
     exceptionReason:(f.exceptionReason?f.exceptionReason.value:"").trim()};
 }
@@ -1448,7 +1471,7 @@ function letterLive(o){
   function paint(){
     var vals=letterFormValues(o,f);
     var r=$("#l-return"), e=$("#l-end"), box=$("#letter-checks");
-    if(r) r.textContent=vals.returnDate?fmtD(vals.returnDate):"—";
+    if(r) r.textContent=vals.sign?("send date + "+vals.sign+" days"):"—";
     if(e) e.textContent=vals.contractEnd?fmtD(vals.contractEnd):((vals.grp==="PKWTT"||vals.grp==="PKWTT_ESOP")?"Permanent (no end date)":"—");
     if(box) box.innerHTML=checksHtml(letterValidate(o,vals));
   }
@@ -1458,7 +1481,7 @@ function letterLive(o){
 }
 function letterBodyHtml(o,l){
   var c=CANDS[o.candidateId], v=curVer(o), grp=letterGroup(l.contractType||v.contractType);
-  var name=esc(c.name), pos=esc(c.pos), fn=esc(o.fn), ret=fmtD(l.returnDate);
+  var name=esc(c.name), pos=esc(c.pos), fn=esc(o.fn), ret=l.returnDate?fmtD(l.returnDate):("send date + "+(l.signingDays||2)+" days (set at send)");
   var sig='<div class="sig"><div class="mini">PT Astro Technologies Indonesia<br><br><br><b>David Christian Yesaya Lusikooy</b><br>AVP of People &amp; Governance<br>Date: '+fmtD(l.offerDate)+'</div>'+
     '<div class="mini center">I hereby accept this offer with the employment terms above.<br><br><br><b>'+name+'</b><br>Signature &amp; date</div></div>';
   if(grp==="FREELANCE"){
@@ -1596,12 +1619,18 @@ function pageAdmin(){
       '<div class="flex mt8"><label style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="sim-esop"> ESOP / sign-on</label></div>'+
       '<div id="sim-out" class="mt8"></div></div></div>';
   } else if(t==="mapping"){
-    h+='<div class="alert info">'+ic("info")+'<div><b>Function Setup</b> — decide which function maps to which Function Head, C-Level and People Partner (plus the N-1 used for letter CC). Function Head comes from <b>Org Structure</b>; C-Level / People Partner are proposed additions to the Edit Function form. Every change is logged with an effective date. '+prd("AE-03")+'</div></div>';
-    h+='<div class="card"><table class="table"><thead><tr><th>Function</th><th>Function Head</th><th>C-Level</th><th>People Partner</th><th>N-1 (letter CC)</th><th>Effective from</th><th></th></tr></thead><tbody>';
+    h+='<div class="alert info">'+ic("info")+'<div><b>Function Setup</b> — Org Structure is the single source for Function Head, C-Level, and People Partner (add both fields to the Edit Function form). <b>N-1 is not mapped per function</b> (v0.4): it is blank by default and TA fills or confirms it on the OL; the final N-1 source is TBD with OD. Every change is logged with an effective date. '+prd("AE-03")+'</div></div>';
+    h+='<div class="card"><table class="table"><thead><tr><th>Function</th><th>Function Head</th><th>C-Level</th><th>People Partner</th><th>N-1</th><th>Effective from</th><th></th></tr></thead><tbody>';
     Object.keys(APPROVER_MAP).forEach(function(f){ var m=APPROVER_MAP[f];
-      h+='<tr><td><b>'+esc(f)+'</b></td><td>'+esc(m.fh)+'</td><td>'+esc(m.clevel)+'</td><td>'+esc(m.pp)+'</td><td class="mini">'+esc(m.n1fh)+'</td><td>2026-11-01</td><td><button class="btn btn-ghost btn-sm" data-action="edit-mapping" data-fn="'+esc(f)+'">'+ic("pencil",13)+'</button></td></tr>';
+      h+='<tr><td><b>'+esc(f)+'</b></td><td>'+esc(m.fh)+'</td><td>'+esc(m.clevel)+'</td><td>'+esc(m.pp)+'</td><td class="mini muted">not mapped — TA fills on the OL</td><td>2026-11-01</td><td><button class="btn btn-ghost btn-sm" data-action="edit-mapping" data-fn="'+esc(f)+'">'+ic("pencil",13)+'</button></td></tr>';
     });
-    h+='</tbody></table><div class="hint mt8">This is the menu where you decide which function goes to which C-Level / Function Head / People Partner. '+prd("AE-03")+'</div></div>';
+    h+='</tbody></table><div class="hint mt8">This is the menu where Admin manages which function goes to which C-Level / Function Head / People Partner — all read from Org Structure. '+prd("AE-03")+'</div></div>';
+    h+='<div class="card mt16"><div class="card-h"><h3>'+ic("shield")+' C-Level exception settings</h3><span class="right mini">admin settings, no dev needed '+prd("AE-03")+'</span></div><div class="card-b">'+
+      '<div class="mini mb8">No C-Level needed for grade tiers A to the cutoff in the selected functions (every scenario, as long as the final grade tier stays at the cutoff or below).</div>'+
+      '<div class="frow"><div><span class="label">Cutoff grade tier</span><select class="select" data-change="exempt-cutoff">'+["A","B","C","D","E"].map(function(x){return '<option'+(x===EXEMPT_CUTOFF?" selected":"")+'>'+x+'</option>';}).join("")+'</select></div></div>';
+    var allFns=["Channel Operations","Customer Growth & Marketing","Private Label","Product Data & Demand Supply","Technology"];
+    h+='<div class="flex mt8">'+allFns.map(function(f2){return '<label style="display:flex;gap:5px;align-items:center;font-size:12px"><input type="checkbox" data-change="exempt-fn" data-fn="'+esc(f2)+'" '+((EXEMPT_FUNCS.indexOf(f2)>=0)?"checked":"")+'> '+esc(f2)+'</label>';}).join("")+'</div>'+
+      '<div class="hint mt8">Changing the list or the cutoff is a settings change with an effective date — offers already submitted keep their old chain (AE-04).</div></div></div>';
   } else if(t==="salary"){
     h+='<div class="alert info">'+ic("lock")+'<div>Band data is highly confidential — only OD, People leadership and Lead TA see full numbers. TA and approvers see in/out of range only. '+prd("§9")+'</div></div>';
     h+='<div class="card mb16"><div class="card-h"><h3>Salary structure</h3><button class="btn btn-outline btn-sm" data-action="edit-salary">'+ic("pencil")+' Edit grade band</button></div><div class="card-b" style="overflow:auto"><table class="table"><thead><tr><th>SS Code</th><th>Grade</th><th>Min gross</th><th>Max gross</th><th>Meal</th><th>Transport</th><th>Effective</th></tr></thead><tbody>';
@@ -1654,23 +1683,23 @@ function openModal(html,wide){ $("#modal-root").innerHTML='<div class="overlay" 
 function closeModal(){ $("#modal-root").innerHTML=""; }
 function helpModal(){
   var rows=[
-    ["Rani Wijaya — Talent Partner","Open a <b>Requisition</b> → pipeline → move candidate to <b>Offer</b> → <b>Submit Offer</b>. On approved offers, record verbal, then <b>Create Offer Letter</b> → generate PDF → <b>Submit for Lead TA review</b>. If a candidate renegotiates <b>after signing</b> (before first day), use <b>Re-open offer for renegotiation</b>; record declines / cancel join there too — the Hiring ID open date resets to that date."],
-    ["Maya Anggraini — Sr. Lead TA","<b>Approvals</b> → <i>Waiting for me</i> → approve or request changes on OFR-0093. After approving, the offer moves to the <i>Approved by me</i> tab instead of disappearing."],
-    ["Kevin Halim — Sr. Lead PGX","<b>Offers</b> now hides drafts (only recruiter-submitted offers). Approve OFR-0093 (next step), OFR-0094 (freelance), OFR-0097 (E1)."],
-    ["Sarah Lim — People Partner","Approves the <b>Role Re-leveling</b> first step (OFR-0092)."],
-    ["Budi Santoso — Function Head","<b>Offers</b> shows only his function and only offers already approved by Sr. Lead PGX — except <b>Role Re-leveling</b>, where Function Head reviews first (OFR-0092 is at his step)."],
-    ["Andini Pratama — C-Level","Only needed for grade E (OFR-0097). Note the <b>C-Level exception</b> skipped steps on grade B–D offers."],
+    ["Rani Wijaya — Talent Partner","Open a <b>Requisition</b> → pipeline → move candidate to <b>Offer</b> → <b>Submit Offer</b> (one offer per Hiring ID; only reference check PDF + KTP are required docs). On approved offers, record verbal, then <b>Create Offer Letter</b> → fill manual fields (N-1 is blank by default) → generate PDF → <b>Submit for Admin TA review</b>. After signing: renegotiation before first day (light re-approval within range), cancel join, or <b>No-show</b> if the first day passed — PandaDoc is voided and the Hiring ID open date resets to the event date."],
+    ["Maya Anggraini — Sr. Lead TA","<b>Approvals</b> → <i>Waiting for me</i> → approve or request changes on OFR-0093 (moves to <i>Approved by me</i>, not removed). She is also <b>Admin TA</b>: <b>Letter Reviews</b> → review draft OLs → <b>Approve &amp; send</b>, <b>Approve → manual send (OL-17)</b>, or <b>Request changes</b>."],
+    ["Kevin Halim — Sr. Lead PGX","<b>Offers</b> shows submitted offers read-only (drafts hidden); he can act only when an offer reaches his step (VS-06). Approve OFR-0093 (next step), OFR-0094 (freelance), OFR-0097 (E1)."],
+    ["Sarah Lim — People Partner","Approves the <b>Role Re-leveling</b> first step (OFR-0092). Can see SS Code data for her own functions."],
+    ["Budi Santoso — Function Head","<b>Offers</b> shows submitted offers in his own function read-only (VS-06) — he acts when an offer reaches his step. Note <b>Role Re-leveling</b> is reviewed by Function Head <i>before</i> Sr. Lead PGX (OFR-0092)."],
+    ["Andini Pratama — C-Level","Only needed for grade E (OFR-0097). Note the <b>C-Level exception</b> skipped steps on grade B–D offers (settings-managed in Function Setup)."],
     ["Fajar Nugroho — Co-Founder","Approves OFR-0097 because of ESOP + sign-on."],
-    ["Lina Kartika — Head of People","Approves deviations/re-leveling (OFR-0093, OFR-0092 chain) — and can view the audit log."],
+    ["Lina Kartika — Head of People","Approves deviations/re-leveling (OFR-0093, OFR-0092 chain), sees all ongoing offers — and can view the audit log."],
     ["Gilang Ramadhan — Hiring Manager","<b>Status only</b> — salary hidden. Can send a note to TA."],
-    ["Putri Maharani — People Ops","<b>Offer Letters</b> — sees the signed letter only."],
-    ["Dimas Prakoso — Lead TA","<b>Letter Reviews</b> (menu terpisah di sidebar, BUKAN di Approvals) → review draft OL: preview PDF, <b>Approve &amp; send</b> (auto PandaDoc) atau <b>Request changes</b>. Ada tab Pending review / Reviewed."],
-    ["Dita Anggraini — Admin","<b>Offers Admin</b> → <b>Function Setup</b> maps each function to its Function Head / C-Level / People Partner / N-1; plus rules, salary structure, 5 letter templates and audit log."]
+    ["Putri Maharani — People Ops","<b>Offer Letters</b> — sees the signed letter only; notified to stop onboarding on decline/cancel/no-show."],
+    ["Dimas Prakoso — Lead TA","<b>Letter Reviews</b> (separate menu, not in Approvals) → review draft OLs → <b>Approve &amp; send via PandaDoc</b>, <b>Approve → manual send (OL-17)</b> (download PDF → send by hand → OL email with the link), or <b>Request changes</b>. Tabs: Pending review / Reviewed. Submitted by 16:00 = reviewed same day."],
+    ["Dita Anggraini — Admin","<b>Offers Admin</b> → <b>Function Setup</b> (reads Function Head / C-Level / People Partner from Org Structure; N-1 not mapped — TBD with OD) + <b>C-Level exception settings</b> (functions + cutoff); plus rules, salary structure, 5 letter templates and audit log."]
   ];
   var h='<div class="m-h"><h3>'+ic("help")+' How to demo</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+
     '<div class="alert info">'+ic("info")+'<div>Switch personas with <b>Viewing as</b> (top bar). Every action updates status, timeline, notifications and the audit log. State resets on reload.</div></div>'+
     rows.map(function(r){ return '<div class="mb8"><b>'+esc(r[0])+'</b><div class="mini">'+r[1]+'</div></div>'; }).join("")+
-    '<div class="sep"></div><div class="mini">OL templates: PKWTT, PKWTT with ESOP, PKWT, Freelance, Internship (5 types; Freelance Extension &amp; MT Ops excluded). Seeded scenarios: Standard (signed, PKWT letter in signing), Compensation Deviation, Re-leveling (updates requisition), Freelance (no C-Level), E1 with ESOP+sign-on, negotiation version (V2), draft (missing docs).</div></div>';
+    '<div class="sep"></div><div class="mini">OL templates: PKWTT, PKWTT with ESOP, PKWT, Freelance, Internship (5 types; Freelance Extension is no longer used, MT Ops is planned for later). Seeded scenarios: Standard (signed, PKWT letter in signing), Compensation Deviation, Re-leveling (updates requisition), Freelance (no C-Level), E1 with ESOP+sign-on, negotiation version (V2), draft (missing docs).</div></div>';
   openModal(h,true);
 }
 function emailModal(o){
@@ -1752,6 +1781,10 @@ function submitOffer(cid,asDraft){
   $$(".doc-ck").forEach(function(ck){ var key=ck.dataset.doc; var reason=( $('[data-reason="'+key+'"]')||{value:""}).value.trim();
     v.docs[key]=ck.checked?"ok":(reason?"ok-reason":"missing"); if(!ck.checked&&reason) v.docs["reason_"+key]=reason; });
   var errs=[], warns=[];
+  /* OA-01 (v0.4): one offer per Hiring ID — reserved at submit, blocked until declined/withdrawn. */
+  var hirVal=f.hir.value;
+  var dup=OFFERS.find(function(x){ return x.hir===hirVal&&["Withdrawn","Verbal Declined","Candidate Declined","Join Cancelled","Rejected"].indexOf(x.status)<0; });
+  if(dup) errs.push("Hiring ID "+hirVal+" already holds an active offer ("+dup.id+" · "+CANDS[dup.candidateId].name+") — one offer per Hiring ID (OA-01).");
   if(!v.offerMin||!v.offerMax) errs.push("Proposed offer number is required.");
   if(v.offerMin&&v.offerMax&&v.offerMin>v.offerMax) errs.push("Offer min must be ≤ offer max.");
   if(!v.assessed) errs.push("Assessed level is required (GS-04).");
@@ -1761,7 +1794,7 @@ function submitOffer(cid,asDraft){
   if(!v.biz.reason) errs.push("Reason for hire is required (playbook 11.9).");
   if(!v.biz.workload) errs.push("Workload is required.");
   if(!v.biz.impact) errs.push("Impact if vacant is required.");
-  ["refcheck","payslips","ktp","certificate","pddikti"].forEach(function(k){ if(v.docs[k]==="missing") errs.push("Required document missing without a reason: "+k+"."); });
+  ["refcheck","ktp"].forEach(function(k){ if(v.docs[k]==="missing") errs.push("Required document missing without a reason: "+k+" (only the reference check PDF and KTP are required)."); });
   var res=computeScenario(v,req);
   if(res.flags.minWage) errs.push("Below minimum wage for "+v.location+" — blocked (VA-01).");
   if(res.flags.overSLA&&!v.rationale.challenges) errs.push("Position over SLA — hiring challenges required (VA-03).");
@@ -1817,11 +1850,11 @@ function recordVerbal(o,result,ask,reason){
     o.verbal={result:"Declined",at:nowISO(),ask:null,reason:reason};
     o.status="Verbal Declined";
     var r=REQS[o.reqId]; var h=r.hiringIds.find(function(x){return x.id===o.hir;});
-    if(h){ h.status="Open"; h.candidate=null; h.openDate=todayISO(); }
+    if(h){ h.status="Open"; h.candidate=null; }
     var cdecl=CANDS[o.candidateId]; if(cdecl){ cdecl.stage="Rejected"; cdecl.hist.push(["Rejected",todayISO(),"Candidate declined the offer"+(reason?" — "+reason:"")]); }
     aLog(o.id,"offer",o.id,"Verbal declined",reason||"");
-    aLog(o.id,"hiring",o.hir,"Hiring ID open date reset to "+fmtD(todayISO()),"open date = candidate rejection date (RV-06)");
-    toast("Verbal declined — Hiring ID open date reset (RV-06).","err");
+    aLog(o.id,"hiring",o.hir,"Hiring ID released","one offer per Hiring ID (OA-01) — no automatic open-date reset before any letter (RV-06)");
+    toast("Verbal declined — Hiring ID released; open date is NOT reset automatically (RV-06).","err");
   }
   refresh();
 }
@@ -1847,62 +1880,99 @@ function resetHiringForCandidate(o,why){
   if(h){ h.status="Open"; h.candidate=null; h.openDate=todayISO(); }
   aLog(o.id,"hiring",o.hir,"Hiring ID released — open date reset to "+fmtD(todayISO()),why);
 }
-function reopenOffer(o,reason,num,assessed){
+function reopenOffer(o,reason,num,assessed,ctChange,esopChange){
   var vPrev=curVer(o), req=REQS[o.reqId];
   o.renegotiating=true;
-  o.renegotiation={reason:reason,at:nowISO(),previousLetterId:(letterCurrent(o)?letterCurrent(o).id:null),previousFinal:vPrev.final,previousVersion:vPrev.id};
-  var within=(num<=vPrev.offerMax&&num>=vPrev.offerMin&&letterOf(assessed)===letterOf(vPrev.assessed));
+  o.renegotiation={reason:reason,at:nowISO(),reopenedBy:PEOPLE.ta.name,previousLetterId:(letterCurrent(o)?letterCurrent(o).id:null),previousFinal:vPrev.final,previousVersion:vPrev.id};
+  /* RV-07 (v0.4): light re-approval only when within the approved range AND the same
+     grade tier AND no change in contract type / ESOP / sign-on bonus. */
+  var within=(num<=vPrev.offerMax&&num>=vPrev.offerMin&&letterOf(assessed)===letterOf(vPrev.assessed)&&!ctChange&&!esopChange);
   var nv=JSON.parse(JSON.stringify(vPrev));
-  nv.no=vPrev.no+1; nv.id=o.id+"-V"+nv.no; nv.offerMin=num; nv.offerMax=num; nv.assessed=assessed; nv.final=within?num:null;
+  nv.no=vPrev.no+1; nv.id=o.id+"-V"+nv.no; nv.offerMin=num; nv.offerMax=num; nv.assessed=assessed; nv.final=null;
   var res=computeScenario(nv,req); nv.scenario=res.scenario; nv.suggested=res.sug; nv.flags=res.flags;
   if(within){
-    nv.status="Approved"; nv.chain=[]; nv.withinApprovedRange=true;
-    o.versions.push(nv); o.verbal=null; o.status="Verbal Accepted";
-    aLog(o.id,"version",nv.id,"Re-opened within approved range","new amount "+idr(num)+" — no re-approval needed");
-    notify("ta",o.id,"Re-opened within approved range — create the revised OL",o.id+" — no re-approval required.");
-    toast("Within the approved range — no re-approval. Create the revised OL.","ok");
+    nv.status="In Review"; nv.withinApprovedRange=true;
+    /* light chain: Sr. Lead PGX → Function Head (C-Level exception still applies) */
+    nv.chain=[];
+    nv.chain.push(st(1,"sr_lead_pgx","pending",nowISO()));
+    nv.chain.push(st(2,"fh","pending"));
+    var gi="ABCDE".indexOf(letterOf(assessed));
+    if(gi>3){ nv.chain.push(st(3,"c_level","pending")); }
+    else { nv.chain.push(st(3,"c_level","skipped",null,null,{note:"C-Level exception: grade tier "+letterOf(assessed)+" (≤ "+EXEMPT_CUTOFF+")"})); }
+    o.versions.push(nv); o.verbal=null; o.status="In Review";
+    aLog(o.id,"version",nv.id,"Re-opened within approved range","new amount "+idr(num)+" — light re-approval (Sr. Lead PGX → Function Head)");
+    /* FYI to the earlier approvers */
+    var seen={}, prevRoles=[];
+    vPrev.chain.forEach(function(s){ if(s.status==="approved"&&!seen[s.role]){ seen[s.role]=1; prevRoles.push(s.role); } });
+    prevRoles.forEach(function(r2){ notify(r2,o.id,"FYI — renegotiation on "+o.id,"Post-signing renegotiation ("+reason+"); light re-approval in progress, no action needed from you."); });
+    notify("ta",o.id,"Re-opened within approved range — light re-approval",o.id+" — Sr. Lead PGX → Function Head, then create the revised OL.");
+    toast("Within the approved range — light re-approval (Sr. Lead PGX → Function Head) + FYI sent.","ok");
   } else {
     nv.status="In Review";
     nv.justification=nv.justification||{assessment:"—",impact:"—",context:reason,equity:"—",recommendation:"Re-approval after post-signing renegotiation."};
     o.versions.push(nv);
     nv.chain=chainFor(nv,o); if(nv.chain[0]) nv.chain[0].pendingSince=nowISO();
     o.verbal=null; o.status=statusFromChain(o); nv.status=o.status;
-    aLog(o.id,"version",nv.id,"New version after post-signing renegotiation",reason+" · "+idr(num));
+    aLog(o.id,"version",nv.id,"New version after post-signing renegotiation",reason+" · "+idr(num)+(ctChange?" · contract type changed":"")+(esopChange?" · ESOP/sign-on changed":""));
     var p=pendingStep(o); if(p) notify(p.role,o.id,"Re-approval needed — "+o.id,"Post-signing renegotiation: "+reason);
     notify("ta",o.id,"Re-approval started — "+o.id,"Candidate stays Hired; new OL will replace the signed one.");
-    toast("Outside approved range — new approval chain started. Candidate stays Hired.","warn");
+    toast("Outside range / different grade tier / changed terms — full re-approval started. Candidate stays Hired.","warn");
   }
   notify("people_ops",o.id,"Post-signing renegotiation",o.id+" — "+reason);
   refresh();
 }
+function voidPandaDoc(o,l,why){
+  if(!l) return;
+  l.voidedAt=nowISO(); l.voidReason=why||null;
+  aLog(o.id,"letter",l.id,"PandaDoc document voided",why||"");
+}
+function recordNoShow(o,why){
+  var l=letterCurrent(o); if(l){ voidPandaDoc(o,l,"No-show — first day passed without joining"); l.noShowAt=nowISO(); }
+  o.status="Join Cancelled"; o.renegotiating=false;
+  o.outcome={type:"no_show",date:todayISO(),reason:why||null};
+  var c=CANDS[o.candidateId]; if(c){ c.stage="Rejected"; c.hist.push(["Rejected",todayISO(),"No-show — first day passed, never showed up"+(why?" — "+why:"")]); }
+  resetHiringForCandidate(o,"No-show");
+  aLog(o.id,"offer",o.id,"No-show recorded",why||"");
+  notify("people_ops",o.id,"No-show — stop onboarding",o.id+" — PandaDoc voided, Hiring ID released, open date reset to the event date.");
+  notify("ta",o.id,"No-show recorded — "+o.id,"Hiring ID open date reset to the event date (RV-08).");
+  toast("No-show recorded — PandaDoc voided; Hiring ID open date reset to the event date (RV-08).","warn");
+  refresh();
+}
 function candidateDeclinedPost(o,why){
   var l=letterCurrent(o);
-  if(l&&["sent","viewed"].indexOf(l.status)>=0){ l.status="declined"; l.declinedAt=nowISO(); }
+  if(l&&["sent","viewed"].indexOf(l.status)>=0){ l.status="declined"; l.declinedAt=nowISO(); voidPandaDoc(o,l,"Candidate declined the offer"); }
   o.status="Candidate Declined"; o.renegotiating=false;
+  o.outcome={type:"candidate_declined",date:todayISO(),reason:why||null};
   var c=CANDS[o.candidateId]; if(c){ c.stage="Rejected"; c.hist.push(["Rejected",todayISO(),"Candidate declined the offer"+(why?" — "+why:"")]); }
   resetHiringForCandidate(o,"Candidate declined offer");
   aLog(o.id,"offer",o.id,"Candidate declined offer",why||"");
-  notify("people_ops",o.id,"Candidate declined offer",o.id+" — Hiring ID released; open date = rejection date.");
-  notify("ta",o.id,"Candidate declined — "+o.id,"Hiring ID open date reset to the rejection date.");
-  toast("Recorded — Hiring ID open date reset to the rejection date (RV-06/RV-08).","warn");
+  notify("people_ops",o.id,"Candidate declined offer — stop onboarding",o.id+" — PandaDoc voided, Hiring ID released, open date = event date.");
+  notify("ta",o.id,"Candidate declined — "+o.id,"Hiring ID open date reset to the event date (RV-06/RV-08).");
+  toast("Recorded — PandaDoc voided; Hiring ID open date reset to the event date (RV-06/RV-08).","warn");
   refresh();
 }
 function cancelJoin(o,why){
-  var l=letterCurrent(o); if(l){ l.joinCancelledAt=nowISO(); }
+  var l=letterCurrent(o); if(l){ l.joinCancelledAt=nowISO(); voidPandaDoc(o,l,"Candidate cancelled the join"); }
   o.status="Join Cancelled"; o.renegotiating=false;
+  o.outcome={type:"join_cancelled",date:todayISO(),reason:why||null};
   var c=CANDS[o.candidateId]; if(c){ c.stage="Rejected"; c.hist.push(["Rejected",todayISO(),"Candidate cancelled join"+(why?" — "+why:"")]); }
   resetHiringForCandidate(o,"Candidate cancelled join");
   aLog(o.id,"offer",o.id,"Candidate cancelled join",why||"");
-  notify("people_ops",o.id,"Join cancelled after signing",o.id+" — Hiring ID released; open date reset; signed letter kept in archive.");
-  toast("Join cancelled — Hiring ID open date reset to today. Signed letter kept in archive.","warn");
+  notify("people_ops",o.id,"Join cancelled after signing — stop onboarding",o.id+" — PandaDoc voided, Hiring ID released, open date reset; signed letter kept in archive.");
+  toast("Join cancelled — PandaDoc voided; Hiring ID open date reset to the event date; signed letter kept in archive.","warn");
   refresh();
 }
 function letterCurrent(o){ return o.letters[o.letters.length-1]||null; }
-function letterCC(o){
+function letterCC(o,l){
   var v=curVer(o);
-  return letterOf(v.assessed)<="D"?
-    [APPROVER_MAP[o.fn].fh+" (Function Head)",APPROVER_MAP[o.fn].n1fh+" (N-1 Function Head)",APPROVER_MAP[o.fn].pp+" (People Partner)",PEOPLE.ta.name+" (TA)"]:
-    [APPROVER_MAP[o.fn].fh+" (Function Head)","Lina Kartika (Head of People)","Kevin Halim (Sr. Lead PGX)","TA team"];
+  var n1=(l&&l.n1Email?l.n1Email+" (N-1 Function Head)":null);
+  if(letterOf(v.assessed)<="D"){
+    var base=[APPROVER_MAP[o.fn].fh+" (Function Head)"];
+    if(n1) base.push(n1);
+    base.push(APPROVER_MAP[o.fn].pp+" (People Partner)",PEOPLE.ta.name+" (TA)");
+    return base;
+  }
+  return [APPROVER_MAP[o.fn].fh+" (Function Head)","Lina Kartika (Head of People)","Kevin Halim (Sr. Lead PGX)","TA team"];
 }
 function nextLetterId(){ var max=231; OFFERS.forEach(function(x){ x.letters.forEach(function(l){ var n=parseInt(String(l.id).replace(/\D/g,""),10)||0; if(n>max) max=n; }); }); return "LTR-0"+(max+1); }
 function upsertLetter(o,vals){
@@ -1919,10 +1989,11 @@ function upsertLetter(o,vals){
   l.returnDate=vals.returnDate; l.contractEnd=vals.contractEnd||"—";
   l.gross=v.final; l.basic=basic; l.meal=meal; l.transport=trans; l.esop=(v.esop&&v.esop.on)?v.esop.amount:null;
   l.remarks=vals.remarks; l.placeDob=vals.placeDob; l.nik=vals.nik; l.school=vals.school;
-  l.n1Email=APPROVER_MAP[o.fn]?APPROVER_MAP[o.fn].n1email||"":"";
+  l.n1Email=vals.n1Email||""; /* OL-02 (v0.4): N-1 blank by default, TA fills/confirms on the OL */
   l.versionId=v.id;
-  l.cc=letterCC(o); l.exception=vals.exceptionReason||"";
+  l.cc=letterCC(o,l); l.exception=vals.exceptionReason||"";
   l.revision=(l.revision||0)+1; l.status="generated"; l.generatedAt=nowISO();
+  l.returnDate=null; /* OL-05 (v0.4): return date = send date + signing duration, set at send */
   if(!editable){ o.letters.push(l); }
   aLog(o.id,"letter",l.id,(l.revision>1?"Letter regenerated":"Letter generated"),"revision "+l.revision+" · template "+l.template);
   if(o.status==="Letter Changes Requested") o.status="Verbal Accepted";
@@ -1945,25 +2016,24 @@ function submitLetterReview(o){
   l.status="in_review"; l.submittedAt=nowISO(); o.status="Letter In Review";
   aLog(o.id,"letter",l.id,"Submitted for Lead TA review","revision "+l.revision);
   notify("lead_ta",o.id,"Offer letter review needed — "+o.id,CANDS[o.candidateId].name+" · "+l.id);
+  notify("sr_lead_ta",o.id,"Offer letter review needed — "+o.id,CANDS[o.candidateId].name+" · "+l.id);
   toast("Submitted to Lead TA for review.","ok"); refresh();
 }
 function letterModalHtml(o,l){
-  var canReview=(state.role==="lead_ta"&&l.status==="in_review");
+  var canReview=(["lead_ta","sr_lead_ta"].indexOf(state.role)>=0&&l.status==="in_review");
   return '<div class="m-h"><h3>'+ic("eye")+' PDF preview — '+l.id+' '+letterStatusChip(l.status)+'</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+letterPreviewHtml(o,l)+
     (l.revision&&l.revision>1?'<div class="mini mt8">Revision '+l.revision+' · regenerated by TA</div>':"")+
-    (l.status==="changes_requested"&&l.reviewComment?'<div class="alert warn mt8">'+ic("alert")+'<div><b>Lead TA requested changes:</b> '+esc(l.reviewComment)+'</div></div>':"")+
-    (canReview?'<div class="sep"></div><div class="mini mb8"><b>Lead TA review '+prd("OL-13","OL-14")+'</b></div><textarea class="textarea" id="letter-review-cmt" placeholder="Comment (required for Request Changes)"></textarea>':"")+
+    (l.status==="changes_requested"&&l.reviewComment?'<div class="alert warn mt8">'+ic("alert")+'<div><b>Admin TA requested changes:</b> '+esc(l.reviewComment)+'</div></div>':"")+
+    (canReview?'<div class="sep"></div><div class="mini mb8"><b>Admin TA review '+prd("OL-13","OL-14")+'</b><span class="mini">Any Admin TA (Lead TA or Senior Lead TA) can review. Submitted by 16:00 = reviewed same day.</span></div><textarea class="textarea" id="letter-review-cmt" placeholder="Comment (required for Request Changes)"></textarea>':"")+
     '</div><div class="m-f">'+
-    (canReview?'<button class="btn btn-outline" data-action="letter-request-changes" data-id="'+o.id+'">'+ic("pencil")+' Request changes</button><button class="btn btn-success" data-action="letter-approve" data-id="'+o.id+'">'+ic("check")+' Approve &amp; send via PandaDoc</button>':'<button class="btn btn-ghost" data-action="close-modal">Close</button>')+
+    (canReview?'<button class="btn btn-outline" data-action="letter-request-changes" data-id="'+o.id+'">'+ic("pencil")+' Request changes</button><button class="btn btn-outline" data-action="letter-approve-manual" data-id="'+o.id+'">'+ic("download")+' Approve → manual send (OL-17)</button><button class="btn btn-success" data-action="letter-approve" data-id="'+o.id+'">'+ic("check")+' Approve &amp; send via PandaDoc</button>':'<button class="btn btn-ghost" data-action="close-modal">Close</button>')+
     '</div>';
 }
-function approveLetterAndSend(o){
-  var l=letterCurrent(o); if(!l) return;
-  var cmt=$("#letter-review-cmt"); var note=cmt?cmt.value.trim():null;
-  l.status="approved"; l.reviewedBy=PEOPLE.lead_ta.name; l.reviewedAt=nowISO(); l.reviewComment=note||null;
-  o.status="Letter Approved"; aLog(o.id,"letter",l.id,"Letter approved by Lead TA",note||"");
-  l.status="sent"; l.sentAt=nowISO(); o.status="Letter Sent";
-  aLog(o.id,"letter",l.id,"Letter sent via PandaDoc (auto after Lead TA approval)","CC "+l.cc.length+" recipients");
+function completeLetterSend(o,l,manual,link){
+  var sendDate=todayISO();
+  l.status="sent"; l.sentAt=nowISO(); l.returnDate=addDays(sendDate,l.signingDays||2); o.status="Letter Sent";
+  l.manualSend=!!manual; if(link) l.pandadocLink=link;
+  aLog(o.id,"letter",l.id,manual?"Letter sent manually (OL-17)":"Letter sent via PandaDoc (auto after Admin TA approval)","CC "+l.cc.length+" recipients · return date "+fmtD(l.returnDate)+(link?" · link recorded":""));
   if(o.renegotiating){
     o.letters.forEach(function(x){ if(x.id!==l.id&&["approved","sent","viewed","signed"].indexOf(x.status)>=0){ x.status="superseded"; x.supersededBy=l.id; x.supersededAt=nowISO(); aLog(o.id,"letter",x.id,"Letter superseded","Replaced by "+l.id+" after post-signing renegotiation"); } });
     o.renegotiation=o.renegotiation||{}; o.renegotiation.doneAt=nowISO();
@@ -1971,17 +2041,58 @@ function approveLetterAndSend(o){
     aLog(o.id,"offer",o.id,"Renegotiation completed","New letter "+l.id+" sent; previous signed letter kept as Superseded");
     notify("people_ops",o.id,"Renegotiation completed — new OL signed flow",o.id+" · "+l.id+" supersedes the previous letter.");
   }
-  notify("ta",o.id,"Letter sent — "+o.id,l.id+" sent automatically after Lead TA approval.");
+  notify("ta",o.id,"Letter sent — "+o.id,l.id+" sent "+(manual?"manually via PandaDoc + OL email (OL-17)":"automatically after Admin TA approval")+".");
   notify("people_ops",o.id,"Offer letter sent — "+o.id,CANDS[o.candidateId].name+" · awaiting signature");
   l.cc.forEach(function(x){ notify(x.indexOf("People Partner")>=0?"pp":x.indexOf("PGX")>=0?"sr_lead_pgx":x.indexOf("Head of People")>=0?"hop":x.indexOf("TA")>=0?"ta":"fh",o.id,"CC — offer letter sent",l.id+" · "+CANDS[o.candidateId].name); });
+}
+function approveLetterAndSend(o){
+  var l=letterCurrent(o); if(!l) return;
+  var cmt=$("#letter-review-cmt"); var note=cmt?cmt.value.trim():null;
+  /* OL-05 (v0.4): lead time is checked again at send (send date -> first day). */
+  var sendDate=todayISO();
+  var grp=l.contractType?letterGroup(l.contractType):"PKWTT";
+  var minLead=(grp==="FREELANCE"||grp==="INTERN")?4:7;
+  var lead=Math.round((new Date(l.firstDay)-new Date(sendDate))/864e5);
+  if(lead<minLead&&!l.exception){ toast("Lead time is short ("+lead+"d < "+minLead+"d) — record an exception reason on the OL first.","err"); return; }
+  l.status="approved"; l.reviewedBy=(PEOPLE[state.role]||PEOPLE.lead_ta).name; l.reviewedAt=nowISO(); l.reviewComment=note||null;
+  o.status="Letter Approved"; aLog(o.id,"letter",l.id,"Letter approved by Admin TA",note||"");
+  completeLetterSend(o,l,false,null);
   closeModal(); toast("Approved — letter automatically sent via PandaDoc.","ok"); refresh();
+}
+function approveLetterManual(o){
+  var l=letterCurrent(o); if(!l) return;
+  var cmt=$("#letter-review-cmt"); var note=cmt?cmt.value.trim():null;
+  l.status="approved"; l.reviewedBy=(PEOPLE[state.role]||PEOPLE.lead_ta).name; l.reviewedAt=nowISO(); l.reviewComment=note||null;
+  o.status="Letter Approved"; aLog(o.id,"letter",l.id,"Letter approved by Admin TA (manual path)","OL-17 — download PDF, send in PandaDoc by hand, then send the OL email from the ATS");
+  notify("ta",o.id,"Letter approved (manual path) — "+o.id,"Download the PDF from Letter Reviews, send it in PandaDoc by hand, then use Send Offer Letter Email (OL-17).");
+  closeModal(); toast("Approved — use the manual path: Download PDF → PandaDoc by hand → OL email (OL-17).","ok"); refresh();
+}
+function manualOCEmailModal(o){
+  var l=letterCurrent(o); if(!l) return;
+  openModal('<div class="m-h"><h3>'+ic("mail")+' Send Offer Letter email (OL-17)</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+
+    '<div class="mini mb8">You have sent the approved PDF in PandaDoc by hand. Paste the PandaDoc document link — the ATS sends the predefined OL email with the link to the candidate, CC by grade tier.</div>'+
+    field("PandaDoc link *",'<input class="input" id="mo-link" placeholder="https://app.pandadoc.com/p/…">')+
+    '<div class="alert info mt8" style="margin-bottom:0">'+ic("download")+'<div>Step 1 was <b>Download PDF</b> from Letter Reviews. Status will become <b>Sent (manual)</b> and Admin TA can keep updating it.</div></div>'+
+    '</div><div class="m-f"><button class="btn btn-ghost" data-action="close-modal">Cancel</button><button class="btn btn-primary" data-action="mo-send" data-id="'+o.id+'">'+ic("send")+' Send OL email</button></div>');
+}
+function manualOCEmailSend(el){
+  var o=findOffer(el.dataset.id); if(!o) return; var l=letterCurrent(o); if(!l) return;
+  var link=$("#mo-link")?$("#mo-link").value.trim():"";
+  if(!link){ toast("Paste the PandaDoc link first.","err"); return; }
+  var sendDate=todayISO();
+  var grp=l.contractType?letterGroup(l.contractType):"PKWTT";
+  var minLead=(grp==="FREELANCE"||grp==="INTERN")?4:7;
+  var lead=Math.round((new Date(l.firstDay)-new Date(sendDate))/864e5);
+  if(lead<minLead&&!l.exception){ toast("Lead time is short — record an exception reason first (checked again at send).","err"); return; }
+  completeLetterSend(o,l,true,link);
+  closeModal(); toast("OL email sent with the PandaDoc link — status: Sent (manual).","ok"); refresh();
 }
 function requestLetterChanges(o){
   var l=letterCurrent(o); if(!l) return;
   var cmt=$("#letter-review-cmt"); var note=cmt?cmt.value.trim():"";
   if(!note){ toast("A comment is required for Request Changes.","err"); return; }
-  l.status="changes_requested"; l.reviewComment=note; l.reviewedBy=PEOPLE.lead_ta.name; l.reviewedAt=nowISO();
-  o.status="Letter Changes Requested"; aLog(o.id,"letter",l.id,"Lead TA requested changes",note);
+  l.status="changes_requested"; l.reviewComment=note; l.reviewedBy=(PEOPLE[state.role]||PEOPLE.lead_ta).name; l.reviewedAt=nowISO();
+  o.status="Letter Changes Requested"; aLog(o.id,"letter",l.id,"Admin TA requested changes",note);
   notify("ta",o.id,"Letter changes requested — "+o.id,note);
   closeModal(); toast("Changes requested — TA notified.","warn"); refresh();
 }
@@ -2077,10 +2188,13 @@ var ACTIONS={
       field("Reason (required)",'<select class="select" id="ro-reason">'+reasons.map(function(x){return '<option>'+x+'</option>';}).join("")+'</select>')+
       field("New offer amount",'<input class="input" id="ro-num" type="number" value="'+v.offerMax+'">')+
       field("Assessed level",'<select class="select" id="ro-assessed">'+GRADES.map(function(g){return '<option'+(g===v.assessed?" selected":"")+'>'+g+'</option>';}).join("")+'</select>')+
-      '<div class="mini">Approved range: '+idr(v.offerMin)+' – '+idr(v.offerMax)+'. Within range → new OL only (no re-approval). Outside / different grade → new version + re-approval. Candidate stays Hired. '+prd("RV-07")+'</div>'+
+      field("Contract type change?",'<select class="select" id="ro-ct"><option value="no">No — same contract type ('+esc(v.contractType)+')</option><option value="yes">Yes — changed</option></select>')+
+      field("ESOP / sign-on bonus change?",'<select class="select" id="ro-esop"><option value="no">No</option><option value="yes">Yes — changed</option></select>')+
+      '<div class="mini">Approved range: '+idr(v.offerMin)+' – '+idr(v.offerMax)+'. Within range + same grade tier + no term changes → <b>light re-approval</b> (Sr. Lead PGX → Function Head) with an FYI to earlier approvers, then a new OL. Outside range, different grade tier, or a change in contract type / ESOP / sign-on → new version + full re-approval. Candidate stays Hired. '+prd("RV-07")+'</div>'+
       '</div><div class="m-f"><button class="btn btn-ghost" data-action="close-modal">Cancel</button><button class="btn btn-primary" data-action="reopen-save" data-id="'+o.id+'">Re-open</button></div>'); },
   "reopen-save":function(el){ var o=findOffer(el.dataset.id); var reason=$("#ro-reason").value; var num=parseInt($("#ro-num").value,10); var assessed=$("#ro-assessed").value;
-    if(!num){ toast("New offer amount is required.","err"); return; } closeModal(); reopenOffer(o,reason,num,assessed); },
+    var ctChange=$("#ro-ct").value==="yes", esopChange=$("#ro-esop").value==="yes";
+    if(!num){ toast("New offer amount is required.","err"); return; } closeModal(); reopenOffer(o,reason,num,assessed,ctChange,esopChange); },
   "candidate-decline-post":function(el){ var o=findOffer(el.dataset.id); if(!o) return;
     openModal('<div class="m-h"><h3>Candidate declined offer</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+
       field("Reason",'<select class="select" id="cd-reason">'+REJECT_REASONS.map(function(r){return '<option>'+r+'</option>';}).join("")+'</select>')+
@@ -2093,6 +2207,12 @@ var ACTIONS={
       '<div class="mini">Offer recorded as Join Cancelled. Hiring ID released; open date reset to today. The signed letter stays archived. '+prd("RV-08")+'</div></div>'+
       '<div class="m-f"><button class="btn btn-ghost" data-action="close-modal">Cancel</button><button class="btn btn-danger" data-action="cancel-join-save" data-id="'+o.id+'">Record cancellation</button></div>'); },
   "cancel-join-save":function(el){ var o=findOffer(el.dataset.id); var why=$("#cj-reason").value; closeModal(); cancelJoin(o,why); },
+  "no-show":function(el){ var o=findOffer(el.dataset.id); if(!o) return;
+    openModal('<div class="m-h"><h3>Record No-show</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+
+      field("Reason / notes",'<textarea class="textarea" id="ns-reason" placeholder="e.g. Never showed up on the first day, no response"></textarea>')+
+      '<div class="mini">PandaDoc document is voided, People Ops is told to stop onboarding, the Hiring ID is released, and its open date resets to today. '+prd("RV-08")+'</div></div>'+
+      '<div class="m-f"><button class="btn btn-ghost" data-action="close-modal">Cancel</button><button class="btn btn-danger" data-action="no-show-save" data-id="'+o.id+'">Record No-show</button></div>'); },
+  "no-show-save":function(el){ var o=findOffer(el.dataset.id); var why=$("#ns-reason")?$("#ns-reason").value.trim():""; closeModal(); recordNoShow(o,why); },
   "withdraw":function(el){ var o=findOffer(el.dataset.id); if(!o) return;
     o.status="Withdrawn"; var r=REQS[o.reqId]; var h=r.hiringIds.find(function(x){return x.id===o.hir;}); if(h){ h.status="Open"; h.candidate=null; }
     aLog(o.id,"offer",o.id,"Offer withdrawn","Hiring ID "+o.hir+" released"); toast("Offer withdrawn — Hiring ID released.","warn"); refresh(); },
@@ -2118,6 +2238,10 @@ var ACTIONS={
   "submit-letter":function(el){ var o=findOffer(el.dataset.id); if(o) submitLetterReview(o); },
   "review-letter":function(el){ var o=findOffer(el.dataset.id); if(!o) return; var l=letterCurrent(o); if(l) openModal(letterModalHtml(o,l),true); },
   "letter-approve":function(el){ var o=findOffer(el.dataset.id); if(o) approveLetterAndSend(o); },
+  "letter-approve-manual":function(el){ var o=findOffer(el.dataset.id); if(o) approveLetterManual(o); },
+  "manual-ol-email":function(el){ var o=findOffer(el.dataset.id); if(o) manualOCEmailModal(o); },
+  "mo-send":function(el){ manualOCEmailSend(el); },
+  "download-letter":function(el){ var o=findOffer(el.dataset.id); var l=o&&letterCurrent(o); toast("Downloaded "+(l?l.id:"PDF")+" (simulated) — send it in PandaDoc by hand, then use Send OL email (OL-17).","ok"); },
   "letter-request-changes":function(el){ var o=findOffer(el.dataset.id); if(o) requestLetterChanges(o); },
   "check-signing":function(el){ var o=findOffer(el.dataset.id); if(o) checkSigning(o); },
   "jdc":function(el){ var o=findOffer(el.dataset.id);
@@ -2232,6 +2356,11 @@ document.addEventListener("change",function(e){
   else if(k==="toggle-refs"){ state.showRefs=el.checked; document.body.classList.toggle("norefs",!state.showRefs); }
   else if(k==="filter-status"){ listFilter.status=el.value; refresh(); }
   else if(k==="filter-fn"){ listFilter.fn=el.value; refresh(); }
+  else if(k==="exempt-cutoff"){ EXEMPT_CUTOFF=el.value; aLog(null,"setting","c_level_exception","Cutoff grade tier changed","cutoff → "+EXEMPT_CUTOFF); toast("C-Level exception cutoff set to "+EXEMPT_CUTOFF+" — applies to offers submitted after now (AE-04).","ok"); refresh(); }
+  else if(k==="exempt-fn"){ var f2=el.dataset.fn; var ix=EXEMPT_FUNCS.indexOf(f2);
+    if(el.checked&&ix<0) EXEMPT_FUNCS.push(f2); if(!el.checked&&ix>=0) EXEMPT_FUNCS.splice(ix,1);
+    aLog(null,"setting","c_level_exception","Exception function list changed",(el.checked?"added ":"removed ")+f2);
+    toast("Function list saved — applies to offers submitted after now (AE-04).","ok"); refresh(); }
 });
 document.addEventListener("input",function(e){
   var el=e.target.closest("[data-input]"); if(!el) return;
