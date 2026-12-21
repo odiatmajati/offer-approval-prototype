@@ -2650,13 +2650,10 @@ function reopenOffer(o,reason,num,assessed,ctChange,esopChange){
     var light=(num<=req.compMax&&tierSame&&!ctChange&&!esopChange);
     nv.status="In Approval";
     if(light){
-      /* light re-approval (v0.4): Sr. Lead PGX → Function Head; C-Level only above the exception cutoff */
+      /* light re-approval: Sr. Lead PGX → Function Head only (no C-Level step) */
       nv.chain=[];
       nv.chain.push(st(1,"sr_lead_pgx","pending",nowISO()));
       nv.chain.push(st(2,"fh","pending"));
-      var gil="ABCDE".indexOf(letterOf(assessed));
-      if(gil>"ABCDE".indexOf(EXEMPT_CUTOFF)) nv.chain.push(st(3,"c_level","pending"));
-      else nv.chain.push(st(3,"c_level","skipped",null,null,{note:"C-Level exception: grade tier "+letterOf(assessed)+" (≤ "+EXEMPT_CUTOFF+")"}));
       o.versions.push(nv); o.verbal=null; o.status="In Approval";
       aLog(o.id,"version",nv.id,"Re-opened outside the approved offer range — within budget, same grade tier","light re-approval (Sr. Lead PGX → Function Head) — new amount "+idr(num));
       var seen={}, prevRoles=[];
