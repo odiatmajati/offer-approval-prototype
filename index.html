@@ -443,7 +443,8 @@ var REQS={
  "REQ-2026-0136":{id:"REQ-2026-0136",title:"Area Sales Supervisor — Bandung",fn:"Channel Operations",division:"Channel Operations",dept:"Field Sales",grade:"B",compMin:10500000,compMax:13300000,headcount:1,hcType:"New Headcount",empType:"Full-time",loc:"Kota Bandung",sla:27,openDate:"2026-11-05",hiringIds:[{id:"HIR-136-1",status:"In Use",candidate:"Bagus Setiawan",openDate:"2026-11-05",history:[]},{id:"HIR-136-2",status:"Open",openDate:"2026-11-05",history:[]}],history:[]},
  "REQ-2026-0138":{id:"REQ-2026-0138",title:"Regional Ops Manager",fn:"Channel Operations",division:"Channel Operations",dept:"Regional Ops",grade:"C",compMin:18000000,compMax:23500000,headcount:1,hcType:"New Headcount",empType:"Full-time",loc:"DKI Jakarta",sla:30,openDate:"2026-10-20",hiringIds:[{id:"HIR-138-1",status:"In Use",candidate:"Rizky Pratama",openDate:"2026-10-20",history:[]}],history:[]},
  "REQ-2026-0139":{id:"REQ-2026-0139",title:"Warehouse Staff — Bekasi",fn:"Channel Operations",division:"Channel Operations",dept:"Warehouse",grade:"B",compMin:5500000,compMax:6800000,headcount:1,hcType:"New Headcount",empType:"Contract",loc:"Kota Bekasi",sla:27,openDate:"2026-11-12",hiringIds:[{id:"HIR-139-1",status:"In Use",candidate:"Dewi Lestari",openDate:"2026-11-12",history:[]},{id:"HIR-139-2",status:"Open",openDate:"2026-11-12",history:[]}],history:[]},
- "REQ-2026-0141":{id:"REQ-2026-0141",title:"Regional General Manager",fn:"Channel Operations",division:"Channel Operations",dept:"Regional GM",grade:"E",compMin:58000000,compMax:72000000,headcount:1,hcType:"New Headcount",empType:"Full-time",loc:"DKI Jakarta",sla:40,openDate:"2026-11-02",hiringIds:[{id:"HIR-141-1",status:"In Use",candidate:"Andre Kurniawan",openDate:"2026-11-02",history:[]}],history:[]}
+ "REQ-2026-0141":{id:"REQ-2026-0141",title:"Regional General Manager",fn:"Channel Operations",division:"Channel Operations",dept:"Regional GM",grade:"E",compMin:58000000,compMax:72000000,headcount:1,hcType:"New Headcount",empType:"Full-time",loc:"DKI Jakarta",sla:40,openDate:"2026-11-02",hiringIds:[{id:"HIR-141-1",status:"In Use",candidate:"Andre Kurniawan",openDate:"2026-11-02",history:[]}],history:[]},
+ "REQ-2025-0091":{id:"REQ-2025-0091",title:"Store Supervisor — Legacy (migrated)",fn:"Channel Operations",division:"Channel Operations",dept:"Retail",grade:"B",compMin:6500000,compMax:8000000,headcount:1,hcType:"Backfill",empType:"Full-time",loc:"DKI Jakarta",sla:27,openDate:"2025-08-04",legacy:true,hiringIds:[{id:"HIR-091-1",status:"Open",openDate:"2025-08-04",history:[]}],history:[]}
 };
 
 var CANDS={
@@ -469,6 +470,8 @@ var CANDS={
  cand_rena:{id:"cand_rena",name:"Rena Maharani",pos:"Rider",reqId:"REQ-2026-0145",stage:"Hired",hir:"HIR-145-2",
    sc:{tech:3,comm:4,culture:4,overall:3.7,hrScore:7.1},outcome:{type:"Hired",date:"2026-11-28"},
    hist:[["Sourced","2026-11-08",""],["Screening","2026-11-10",""],["HR Interview","2026-11-14","Passed (7.1/10)"],["HM Interview","2026-11-18",""],["Offer","2026-11-19","Offer submitted"],["Hired","2026-11-28","Offer letter signed"]]},
+ cand_legacy:{id:"cand_legacy",name:"Rina Kusumawati",pos:"Store Supervisor",reqId:"REQ-2025-0091",stage:"HM Interview",hir:"HIR-091-1",
+   sc:{tech:4,comm:4,culture:4,overall:4.0,hrScore:7.5},hist:[["Sourced","2025-08-04",""],["Screening","2025-08-06",""],["HR Interview","2025-08-11","Passed (7.5/10)"],["HM Interview","2025-08-15","Recommended — already hired before the ATS (legacy data)"]]},
  /* playground candidates — ready to move into the Offer stage (OA-01) */
  cand_bayu:{id:"cand_bayu",name:"Bayu Prakoso",pos:"Area Sales Supervisor — Bandung",reqId:"REQ-2026-0136",stage:"Offer",hir:"HIR-136-2",
    sc:{tech:4,comm:5,culture:5,overall:4.6,hrScore:8.6},hist:[["Sourced","2026-11-18",""],["Screening","2026-11-20",""],["HR Interview","2026-11-24","Passed (8.6/10)"],["HM Interview","2026-11-27","Strong — owned 90+ modern-trade accounts before"],["Offer","2026-11-29","Moved to Offer — ready to submit"]]},
@@ -650,7 +653,7 @@ function canSeeSalary(o){ if(!o) return ["hm","people_ops"].indexOf(state.role)<
     case "pp": case "fh": case "c_level": return o.fn===PEOPLE[state.role].fn;
     case "cfo": return o.versions.some(function(v){ return (v.esop&&v.esop.on)||(v.signOn&&v.signOn.on); });
     case "hm": return false;
-    case "people_ops": return o.letters.some(function(l){ return l.status==="signed"; });
+    case "people_ops": return o.letters.some(function(l){ return l.status==="signed"||l.status==="void"; });
   } return false;
 }
 function isApproverRole(){ return ["sr_lead_ta","sr_lead_pgx","pp","fh","c_level","cfo","hop"].indexOf(state.role)>=0; }
@@ -1029,7 +1032,7 @@ function canViewOffer(o){
   if(r==="ta") return o.taOwner==="ta";
   if(["lead_ta","sr_lead_ta","admin"].indexOf(r)>=0) return true; /* §6: Admin TA monitors all offers */
   if(r==="hm") return o.fn===PEOPLE.hm.fn;
-  if(r==="people_ops") return o.letters.some(function(l){ return l.status==="signed"; });
+  if(r==="people_ops") return o.letters.some(function(l){ return l.status==="signed"||l.status==="void"; });
   return approverSees(o);
 }
 function statusFilterMatch(o,f){
@@ -1262,7 +1265,7 @@ function pageCandidate(id){
   var tab=state.lastTab[id]||"offer";
   var h='<div class="page-head"><a class="btn btn-ghost btn-sm" href="#/candidates">'+ic("back")+' Candidates</a></div>';
   h+='<div class="card mb16"><div class="card-b"><div class="flex"><span class="avatar lg">'+initials(c.name)+'</span>'+
-     '<div style="flex:1;min-width:220px"><div class="flex"><b style="font-size:17px">'+esc(c.name)+'</b>'+stageBadgeRaw(c.stage)+(c.hir?'<span class="badge b-outline">'+c.hir+'</span>':"")+(c.outcome?(c.outcome.type==="Hired"?'<span class="badge b-green">'+ic("check",10)+' Outcome: Hired · '+fmtD(c.outcome.date)+'</span>':'<span class="badge b-red">'+ic("x",10)+' Outcome: '+esc(c.outcome.type)+' · '+fmtD(c.outcome.date)+'</span>'):"")+'</div>'+
+     '<div style="flex:1;min-width:220px"><div class="flex"><b style="font-size:17px">'+esc(c.name)+'</b>'+stageBadgeRaw(c.stage)+(c.hir?'<span class="badge b-outline">'+c.hir+'</span>':"")+(c.outcome?(c.outcome.type==="Hired"?'<span class="badge b-green">'+ic("check",10)+' Outcome: Hired'+(c.outcome.migrated?' (migration)':'')+' · '+fmtD(c.outcome.date)+'</span>':'<span class="badge b-red">'+ic("x",10)+' Outcome: '+esc(c.outcome.type)+' · '+fmtD(c.outcome.date)+'</span>'):"")+'</div>'+
      '<div class="mini mt8">'+esc(c.pos)+' · '+c.reqId+' · '+esc(req.fn)+' · '+esc(req.loc)+'</div></div>'+
      '<div class="flex right">'+(state.role==="ta"&&c.stage==="Offer"?(o?(o.status==="Draft"?'<a class="btn btn-primary btn-sm" href="#/offer/'+o.id+'/edit">'+ic("pencil")+' Continue draft</a>':'<a class="btn btn-primary btn-sm" href="#/offer/'+o.id+'">'+ic("eye")+' Open Offer</a>'):(req.hiringIds.some(function(x){return x.status==="Open";})?'<a class="btn btn-primary btn-sm" href="#/offers/new?c='+id+'">'+ic("plus")+' Submit Offer</a>':"")):"")+
        (state.role==="ta"&&c.stage==="Offer"?'<button class="btn btn-ghost btn-sm" data-action="refcheck-fail" data-id="'+id+'" title="Reference check failed — no offer (OA-07)">'+ic("alert")+' Failed ref check</button>':"")+
@@ -1270,7 +1273,7 @@ function pageCandidate(id){
        '<button class="btn btn-outline btn-sm" data-action="cand-reject" data-id="'+id+'">'+ic("x")+' Reject</button>'+
        '<button class="btn btn-outline btn-sm" data-action="cand-withdraw" data-id="'+id+'">'+ic("back")+' Withdraw</button>'+
        (c.archived?'<button class="btn btn-ghost btn-sm" data-action="cand-unarchive" data-id="'+id+'">'+ic("refresh")+' Unarchive</button>':'<button class="btn btn-ghost btn-sm" data-action="cand-archive" data-id="'+id+'">'+ic("download")+' Archive</button>')+
-       '<span class="mini">Mark as Hired happens automatically when the offer letter is signed (PRD §3 / OL-12).</span>':"")+'</div></div></div></div>';
+        (req.legacy?'<span class="mini">Legacy requisition (migration): Move stage → Hired is available for candidates already hired before the ATS (Hiring ID filled; no offer letter, no People Ops notification).</span>':'<span class="mini">Mark as Hired happens automatically when the offer letter is signed (PRD §3 / OL-12).</span>'):"")+'</div></div></div></div>';
   h+='<div class="tabs">'+
     ["overview","scorecards","notes","offer"].map(function(t){ return '<button class="tab'+(tab===t?" active":"")+'" data-action="cand-tab" data-tab="'+t+'" data-id="'+id+'">'+t[0].toUpperCase()+t.slice(1)+(t==="offer"?' <span class="new-chip">NEW</span>':"")+'</button>'; }).join("")+'</div>';
   if(tab==="overview"){
@@ -1350,117 +1353,6 @@ function docsCollapsed(v){
   var stat=miss?'<span class="badge b-amber">'+miss+' missing</span>':'<span class="badge b-green">complete</span>';
   return '<details class="docsd"><summary>'+ic("file",13)+' <b>Documents ('+keys.length+')</b> <span class="mini">— klik untuk lihat daftar</span> '+stat+'</summary>'+docList(d,true)+'</details>';
 }
-function offerSummaryCard(o){
-  var v=curVer(o), c=CANDS[o.candidateId], req=REQS[o.reqId];
-  var canMoney=canSeeSalary(o);
-  var p=pendingStep(o);
-  var gapPct=(req.compMax&&v.offerMax>req.compMax)?Math.round((v.offerMax-req.compMax)/req.compMax*1000)/10:null;
-  var oq=openQuestion(o);
-  var isTurn=!!(p&&p.role===state.role);
-  var   h='<div class="card mb16"><div class="card-h"><h3>'+ic("file")+' Offer summary</h3>'+
-    '<b>'+esc(c.name)+'</b><span class="mini">'+esc(c.pos)+' · '+req.id+' · '+o.id+'</span>'+
-    (v.candidateType?'<span class="badge b-outline">'+ic("user",10)+' '+esc(v.candidateType)+'</span>':"")+
-    scenarioBadge(v.scenario)+flagChips(v)+(o.renegotiating?'<span class="badge b-purple">Renegotiating</span>':"")+
-    (o.status==="Cancelled"&&o.cancelReason?'<span class="badge b-red">'+esc(o.cancelReason.option)+(o.cancelReason.detail?" — "+esc(o.cancelReason.detail):"")+'</span>':"")+
-    (isTurn?'<span class="badge b-blue" style="margin-left:auto">● your turn — '+esc(PEOPLE[state.role].role)+'</span>':'<span class="badge b-outline" style="margin-left:auto">'+ic("eye",10)+' read-only</span>')+
-    '</div><div class="card-b"><div class="sum2">';
-  h+='<div class="sumL"><div class="sect">Proposal offer</div><dl class="kv">'+
-    '<dt>Contract type</dt><dd>'+esc(v.contractType)+'</dd>'+
-    '<dt>Assessed grade</dt><dd>'+esc(v.assessed||"—")+' <span class="mini">(assessed level — by TA)</span></dd>'+
-    (v.suggested&&canMoney?'<dt>Pay grade</dt><dd>'+esc(v.suggested)+' <span class="mini">(where the number falls in the salary structure)</span></dd>':"")+
-    '<dt>Last salary</dt><dd>'+(v.lastGross?money(o,v.lastGross)+" (gross)":"")+(v.lastGross&&v.lastNet?" · ":"")+(v.lastNet?money(o,v.lastNet)+" (net)":"")+((v.lastGrossEst&&canMoney)?' <span class="mini">(est. gross '+idr(v.lastGrossEst)+')</span>':"")+'</dd>'+
-    '<dt>Offer'+((v.offerMax!=v.offerMin)?" (range)":"")+'</dt><dd>'+money(o,v.offerMin)+(v.offerMax!=v.offerMin?" – "+money(o,v.offerMax):"")+'</dd>'+
-    (v.final?'<dt>Final (verbal)</dt><dd>'+money(o,v.final)+'</dd>':"")+
-    '<dt>% increase</dt><dd>'+(canMoney?increaseTxt(v):"••")+'</dd>'+
-    '<dt>Potential/target join</dt><dd>'+fmtD(v.targetJoin)+'</dd>'+
-    ((v.esop&&v.esop.on)?'<dt>ESOP</dt><dd>'+money(o,v.esop.amount)+' <span class="mini">'+esc(v.esop.note)+'</span></dd>':"")+
-    ((v.signOn&&v.signOn.on)?'<dt>Sign-on bonus</dt><dd>'+money(o,v.signOn.amount)+' <span class="mini">'+esc(v.signOn.note)+'</span></dd>':"")+
-    '</dl>'+salaryBars(o,v,req)+(canMoney?gradeLadder(reqSs(req),v.offerMax,v.suggested||v.assessed):"")+
-    ((v.scenario!=="standard"&&v.justification&&canMoney)?'<div class="justbox"><div class="sect" style="margin-bottom:5px">Justification — '+esc(({comp_deviation:"Compensation Deviation",re_leveling:"Role Re-leveling"})[v.scenario]||v.scenario)+'</div><dl class="kv" style="grid-template-columns:110px 1fr;font-size:12px;row-gap:4px">'+
-      '<dt>Assessment</dt><dd>'+esc(v.justification.assessment)+'</dd><dt>Expected impact</dt><dd>'+esc(v.justification.impact)+'</dd>'+
-      '<dt>Hiring context</dt><dd>'+esc(v.justification.context)+'</dd><dt>Pay &amp; grade</dt><dd>'+esc(v.justification.equity)+'</dd>'+
-      '<dt>Recommendation</dt><dd>'+esc(v.justification.recommendation)+'</dd></dl></div>':"")+
-    cvCard(c)+docsCollapsed(v)+
-    '</div>';
-  var sc=stageScores(c);
-  h+='<div class="sumR">';
-  if(sc){ h+='<div class="mb16"><div class="sect">Score</div><div class="scorebox"><div class="avg">Average score: '+sc.avg+'/10</div>'+
-    sc.rows.map(function(r2){ return '<div class="srow"><span>'+esc(r2.stage)+(r2.who?' — '+esc(r2.who):"")+'</span><span class="sc">'+r2.score+'/10</span></div>'; }).join("")+'</div></div>'; }
-  h+='<div class="mb16"><div class="sect">Rationale to Offer</div>'+kvFields([["Hiring challenges",v.rationale.challenges],["Why revisit",v.rationale.revisit],["Hiring rationale",v.rationale.core],["Grade recommendation",v.rationale.gradeRec]])+'</div>';
-  h+='<div class="mb16"><div class="sect">Business justification</div>'+kvFields([["Reason for hire",v.biz.reason],["Workload",v.biz.workload],["Impact if vacant",v.biz.impact],["Automation check",v.biz.automation],["Upcoming projects",v.biz.projects]])+'</div>';
-  h+='</div></div>';
-  if(p&&p.role===state.role){
-    h+='<div class="card-f" style="flex-direction:column;align-items:stretch">'+
-      (oq?'<div class="alert warn" style="margin-bottom:8px">'+ic("clock")+'<div><b>Open question:</b> '+esc(PEOPLE[oq.q.by]?PEOPLE[oq.q.by].role:oq.q.by)+' asked '+esc(PEOPLE[oq.q.to]?PEOPLE[oq.q.to].role:oq.q.to)+': “'+esc(oq.q.question)+'” — the offer comes back once answered; the step timer keeps running.</div></div>':"")+
-      '<textarea class="textarea" id="approval-cmt" style="min-height:44px" placeholder="Comment (required for Request Changes / Reject)"></textarea>'+
-      (p.kind==="confirm"?
-        '<div class="alert info mt8">'+ic("info")+'<div><b>Role Re-leveling — confirm the level change</b> (GS-09): as requisition owner you confirm the level change after discussing scope, team structure and internal equity with the HM (not the offer amount). If you disagree, the offer goes back to TA.</div></div>'+
-        '<div class="frow mt8">'+
-        field("New role title *",'<input class="input" id="rl-title" value="'+esc(req.title)+'">')+
-        field("New grade *",'<select class="select" id="rl-grade">'+GRADES.map(function(g){return '<option'+(g===v.assessed?" selected":"")+'>'+g+'</option>';}).join("")+'</select>')+
-        '</div><div class="mini">Compensation range and target SLA derive automatically from the new grade; they apply to the Hiring ID automatically once the whole approval chain has approved.</div>'+
-        '<div class="flex mt8"><button class="btn btn-success" data-action="relevel-confirm" data-id="'+o.id+'">'+ic("check")+' Confirm level change</button>'+
-        '<button class="btn btn-outline" data-action="relevel-disagree" data-id="'+o.id+'">'+ic("back")+' Disagree — back to TA</button></div>'
-      :
-        '<div class="flex mt8"><button class="btn btn-success" data-action="approve-step" data-id="'+o.id+'">'+ic("check")+' Approve</button>'+
-        '<button class="btn btn-outline" data-action="ask-step" data-id="'+o.id+'">'+ic("help")+' Ask</button>'+
-        '<button class="btn btn-outline" data-action="request-changes" data-id="'+o.id+'">'+ic("pencil")+' Request Changes</button>'+
-        '<button class="btn btn-danger" data-action="reject-step" data-id="'+o.id+'">'+ic("x")+' Reject</button>'+
-        '</div>')+
-      '</div>';
-  } else {
-    h+='<div class="card-f"><span class="mini">'+ic("eye",12)+' Read-only — '+(p?'waiting at <b>'+esc(PEOPLE[p.role].role)+'</b>':"not your step")+'. You can act when it reaches your step (VS-06).</span></div>';
-  }
-  h+='</div>';
-  return h;
-}
-function approverSidebar(o){
-  var v=curVer(o), p=pendingStep(o);
-  var h='<div class="sidecol">';
-  h+='<div class="card mb16"><div class="card-h" style="padding:9px 12px"><h3 style="font-size:12.5px">'+ic("shield",13)+' Chain</h3><span class="right mini">sequential</span></div><div class="card-b" style="padding:8px 12px">';
-  v.chain.forEach(function(s){
-    var cls=s.status==="approved"?"done":(s.status==="pending"?(p===s?"now":"wait"):(s.status==="skipped"?"skip":"done"));
-    var stTxt=s.status==="approved"?"approved":(s.status==="pending"?(p===s?"your turn":"pending"):(s.status==="skipped"?"skipped":s.status));
-    var dotTxt=s.status==="approved"?"✓":(s.status==="skipped"?"—":(s.status==="changes_requested"?"!":String(s.order)));
-    var tip=s.comment?("Comment: "+s.comment):"";
-    h+='<div class="cline '+cls+'" title="'+esc(tip)+'"><span class="dot">'+dotTxt+'</span><span class="rl">'+esc(ROLE_LABEL[s.role]||s.role)+'</span><span class="st '+(s.status==="approved"?"ok":s.status==="pending"?(p===s?"you":"pend"):"skip")+'">'+esc(stTxt)+'</span></div>';
-  });
-  h+='</div></div>';
-  h+='<div class="card"><div class="card-h" style="padding:9px 12px"><h3 style="font-size:12.5px">'+ic("clock",13)+' Timeline</h3><span class="right mini">audit</span></div><div class="card-b">';
-  AUDIT.filter(function(a){return a.offerRef===o.id;}).slice(0,7).forEach(function(a){ h+='<div class="trow"><span class="d">'+fmtD(a.ts)+'</span><span class="a">'+esc(a.action)+'</span></div>'; });
-  h+='</div></div></div>';
-  return h;
-}
-function offerSummaryLayout(o){
-  var v=curVer(o), req=REQS[o.reqId];
-  var h="";
-  if(v.scenario==="re_leveling"&&v.relevel){
-    var hRel=findHiring(o);
-    var applied=hRel&&hRel.grade===v.relevel.grade&&hRel.roleTitle===v.relevel.roleTitle;
-    if(applied){
-      h+='<div class="alert ok mb16">'+ic("refresh")+'<div><b>Re-leveling applied</b> — Hiring ID '+o.hir+': role "'+esc(v.relevel.roleTitle)+'", grade '+v.relevel.grade+', budget '+idr(hRel.compMin)+' – '+idr(hRel.compMax)+', target SLA '+hRel.targetSla+' days. Open date unchanged. '+prd("GS-09")+'</div></div>';
-    } else {
-      h+='<div class="alert info mb16">'+ic("refresh")+'<div><b>Re-leveling approved</b> — role "'+esc(v.relevel.roleTitle)+'", grade '+v.relevel.grade+' will be applied to Hiring ID '+o.hir+' when the candidate accepts the verbal offer. '+prd("GS-09")+'</div></div>';
-    }
-  }
-  var latestL=letterCurrent(o);
-  if(["lead_ta","sr_lead_ta"].indexOf(state.role)>=0&&latestL&&latestL.status==="in_review"&&!latestL.manualApproved){
-    h+='<div class="card mb16" style="border-color:#fcd34d"><div class="card-h"><h3>'+ic("file")+' Letter review needed</h3>'+letterStatusChip(latestL)+'<span class="right mini">Admin TA review — Lead TA or Senior Lead TA</span></div><div class="card-b"><div class="mini mb8">'+esc(latestL.id)+' · '+esc(CANDS[o.candidateId].name)+' · '+esc(latestL.template)+'</div>'+
-      '<div class="flex"><button class="btn btn-outline" data-action="review-letter" data-id="'+o.id+'">'+ic("eye")+' Review PDF</button>'+
-      '<button class="btn btn-success" data-action="letter-approve" data-id="'+o.id+'">'+ic("check")+' Approve &amp; send via PandaDoc</button>'+
-      '<button class="btn btn-outline" data-action="letter-approve-manual" data-id="'+o.id+'">'+ic("download")+' Approve → manual send (OL-17)</button></div>'+
-      '<div class="hint mt8">Approve → auto-send via PandaDoc with CC by grade tier, or the manual path (download → PandaDoc by hand → OL email from the ATS). '+prd("OL-14","OL-17")+'</div></div></div>';
-  }
-  h+='<div class="flex" style="gap:14px;align-items:flex-start"><div class="maincol">';
-  h+=offerSummaryCard(o);
-  if(o.versions.length>1){
-    h+='<details class="docsd" style="margin-top:2px"><summary>'+ic("file",13)+' <b>Version history</b> <span class="mini">— older versions only; the current version is shown above</span></summary>';
-    o.versions.forEach(function(ver){ if(ver===v) return; h+=versionCardHtml(o,ver,false); });
-    h+='</details>';
-  }
-  h+='</div>'+approverSidebar(o)+'</div>';
-  return h;
-}
 function versionCardHtml(o,ver,isCur,hideDup){
   var canMoney=canSeeSalary(o), req=REQS[o.reqId];
   var hmV=("hm"===state.role); /* VS-01: status only — no salary figures or grades for the HM */
@@ -1509,8 +1401,7 @@ function pageOfferBody(o,embedded){
   var p=pendingStep(o);
   var h="";
   /* Layout console (banner + version cards + chain + timeline) dipakai SEMUA role — termasuk approver
-     (keputusan review: tampilan Sr Lead TA lebih disukai). Fungsi offerSummaryLayout tetap ada di file
-     bila tampilan summary v8 ingin diaktifkan kembali. */
+     (keputusan review: tampilan Sr Lead TA lebih disukai). */
   /* Slim approval action card (AP-01/AP-02/AP-06) — the version card below carries the details (HM-style reading) */
   if(isPendingApprover(o)){
     h+='<div class="card mb16" style="border-color:#bcd4f7"><div class="card-h"><h3>'+ic(p.kind==="confirm"?"user":"check")+' '+(p.kind==="confirm"?"Confirmation needed":"Approval needed")+'</h3><span class="badge b-blue">your turn</span><span class="right mini">'+esc(PEOPLE[state.role].role)+'</span></div>'+
@@ -2152,10 +2043,11 @@ function pageReq(id){
   var r=REQS[id]; if(!r) return '<div class="empty">Requisition not found.</div>';
   var h='<div class="page-head"><a class="btn btn-ghost btn-sm" href="#/requisitions">'+ic("back")+' Requisitions</a></div>'+
     '<div class="page-head"><div><h1>'+r.id+' <span style="font-weight:400;color:var(--muted)">· '+esc(r.title)+'</span></h1><div class="sub">'+esc(r.fn)+' · '+esc(r.division)+' · '+esc(r.dept)+' · '+esc(r.loc)+'</div></div></div>';
-  h+='<div class="grid2"><div class="card"><div class="card-h"><h3>Overview</h3><span class="right">'+((r.status||"Open")==="On Hold"?'<span class="badge b-amber">On Hold</span>':(r.status||"Open")==="Cancelled"?'<span class="badge b-red">Cancelled</span>':'<span class="badge b-green">Open</span>')+'</span></div><div class="card-b"><dl class="kv">'+
+  h+='<div class="grid2"><div class="card"><div class="card-h"><h3>Overview</h3><span class="right">'+(r.legacy?'<span class="badge b-outline">Legacy — migration</span> ':'')+((r.status||"Open")==="On Hold"?'<span class="badge b-amber">On Hold</span>':(r.status||"Open")==="Cancelled"?'<span class="badge b-red">Cancelled</span>':(r.status||"Open")==="Filled"?'<span class="badge b-green">Filled</span>':'<span class="badge b-green">Open</span>')+'</span></div><div class="card-b"><dl class="kv">'+
     '<dt>Grade</dt><dd>'+r.grade+' <span class="mini">(budget '+subGradeLabel(r)+')</span></dd>'+
     '<dt>Compensation range</dt><dd>'+money(null,r.compMin)+" – "+money(null,r.compMax)+'</dd>'+
     '<dt>Headcount</dt><dd>'+r.headcount+' · '+esc(r.hcType)+'</dd><dt>Employment</dt><dd>'+esc(r.empType)+'</dd>'+
+    (r.legacy?'<dt>Migration</dt><dd>Legacy requisition — candidates already hired before the ATS can be moved to Hired manually (Hiring ID filled; no offer letter, no People Ops notification)</dd>':'')+
     '<dt>Open date</dt><dd>'+fmtD(r.openDate)+'</dd><dt>Target SLA</dt><dd>'+r.sla+' days'+(workingDays(r.openDate,todayISO())>r.sla?' <span class="badge b-red">over SLA</span>':"")+'</dd></dl>'+
     (r.history.length?'<div class="sep"></div><div class="mini mb8"><b>Re-leveling history '+prd("GS-09")+'</b></div>'+r.history.map(function(x){ return '<div class="mini">'+fmtD(x.at)+' — grade '+x.from+' → '+x.to+', budget '+idr(x.fromMax)+' → '+idr(r.compMax)+', SLA '+x.fromSla+' → '+r.sla+' days (open date unchanged)</div>'; }).join(""):"")+
     '</div></div>';
@@ -2183,7 +2075,7 @@ function pageRequisitions(){
   var h='<div class="page-head"><div><h1>Requisitions</h1><div class="sub">Existing ATS page — simplified in this prototype.</div></div></div>';
   h+='<div class="card"><table class="table"><thead><tr><th>Requisition</th><th>Position</th><th>Function</th><th>Grade / budget</th><th>SLA</th><th>Hiring IDs</th></tr></thead><tbody>';
   Object.keys(REQS).forEach(function(k){ var r=REQS[k];
-    h+='<tr class="rowlink" data-action="goto-req" data-id="'+k+'"><td><b>'+r.id+'</b></td><td>'+esc(r.title)+'</td><td>'+esc(r.fn)+'</td><td>'+r.grade+' · '+jtMoney(null,r.compMax)+' ('+subGradeLabel(r)+')</td><td>'+r.sla+'d</td><td>'+r.hiringIds.length+'</td></tr>';
+    h+='<tr class="rowlink" data-action="goto-req" data-id="'+k+'"><td><b>'+r.id+'</b>'+(r.legacy?' <span class="badge b-outline">Legacy</span>':'')+'</td><td>'+esc(r.title)+'</td><td>'+esc(r.fn)+'</td><td>'+r.grade+' · '+jtMoney(null,r.compMax)+' ('+subGradeLabel(r)+')</td><td>'+r.sla+'d</td><td>'+r.hiringIds.length+'</td></tr>';
   });
   h+='</tbody></table></div>';
   return h;
@@ -2300,7 +2192,7 @@ function openModal(html,wide){ $("#modal-root").innerHTML='<div class="overlay" 
 function closeModal(){ $("#modal-root").innerHTML=""; }
 function helpModal(){
   var rows=[
-    ["Rani Wijaya — Talent Partner","Open a <b>Requisition</b> → pipeline → move candidate to <b>Offer</b> → <b>Submit Offer</b> (one offer per Hiring ID; confirm the reference check PASSED (not required for Freelance/Intern); only reference check PDF + KTP are required docs; candidate type is required). Drafts can be saved empty and <b>continued later</b> (Edit draft / Continue draft). On approved offers, record verbal, then <b>Create Offer Letter</b> → fill manual fields (N-1 is blank by default) → generate PDF → <b>Submit for Admin TA review</b>. After signing: renegotiation before first day (within the approved offer range → no re-approval; above it → full re-approval), cancel join, or <b>No-show</b> if the first day passed — PandaDoc is voided and the Hiring ID open date resets to the event date."],
+    ["Rani Wijaya — Talent Partner","Open a <b>Requisition</b> → pipeline → move candidate to <b>Offer</b> → <b>Submit Offer</b> (one offer per Hiring ID; confirm the reference check PASSED (not required for Freelance/Intern); only reference check PDF + KTP are required docs; candidate type is required). Drafts can be saved empty and <b>continued later</b> (Edit draft / Continue draft). On approved offers, record verbal, then <b>Create Offer Letter</b> → fill manual fields (N-1 is blank by default) → generate PDF → <b>Submit for Admin TA review</b>. After signing: renegotiation before first day (within the approved offer range → no re-approval; above it → full re-approval), cancel join, or <b>No-show</b> if the first day passed — PandaDoc is voided and the Hiring ID open date resets to the event date. On a <b>Legacy (migration)</b> requisition (separate flag), Move stage → Hired is allowed for candidates already hired before the ATS: reason required, linked Hiring ID marked Filled (requisition flips to Filled when no unfilled Hiring IDs remain), no offer letter and no People Ops notification."],
     ["Maya Anggraini — Sr. Lead TA","<b>Approvals</b> → <i>Waiting for me</i> → approve or request changes on OFR-0093 (moves to <i>Approved by me</i>, not removed). She is also <b>Admin TA</b>: <b>Approvals → Letter reviews tab</b> → review draft OLs → <b>Approve &amp; send</b>, <b>Approve → manual send (OL-17)</b>, or <b>Request changes</b>."],
     ["Kevin Halim — Sr. Lead PGX","<b>Offers</b> shows submitted offers read-only (drafts hidden); he can act only when an offer reaches his step (VS-06). Approve OFR-0093 (next step), OFR-0094 (freelance), OFR-0097 (E1)."],
     ["Sarah Lim — People Partner","<b>Confirms</b> the <b>Role Re-leveling</b> level change (OFR-0092) — she inputs the new role title + grade (this is a confirmation, not an approval). Sees submitted D-tier offers in her function read-only (VS-06). Can see SS Code data for her own functions."],
@@ -2379,16 +2271,6 @@ function actRequestChanges(o){
 }
 /* Offer lifecycle (PRD §7.4): Draft → In Approval → Approved, or Cancelled (with a reason dropdown). */
 var CANCEL_REASONS=["Rejected by an approver","Withdrawn by TA","Withdrawn by the candidate","Candidate declined the verbal offer","Requisition On Hold or Cancelled","Hiring ID cancelled/On hold"];
-var PENDING_CANCEL=null;
-function openCancelReasonModal(o,opts){
-  opts=opts||{}; PENDING_CANCEL={o:o,after:opts.after||null};
-  var optsHtml=CANCEL_REASONS.map(function(r){ return '<option'+(opts.preset===r?" selected":"")+'>'+r+'</option>'; }).join("");
-  openModal('<div class="m-h"><h3>'+ic("x")+' Cancel offer — '+o.id+'</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+
-    field("Reason *",'<select class="select" id="cx-reason" data-change="cx-reason">'+optsHtml+'</select>')+
-    '<div id="cx-others" style="display:'+(opts.preset==="Others"?"block":"none")+'">'+field("Others — detail *",'<input class="input" id="cx-detail" value="'+esc(opts.detail||"")+'" placeholder="Explain the reason">')+'</div>'+
-    (opts.note?'<div class="alert info mt8" style="margin-bottom:0">'+ic("info")+'<div>'+esc(opts.note)+'</div></div>':"")+
-    '</div><div class="m-f"><button class="btn btn-ghost" data-action="close-modal">Back</button><button class="btn btn-danger" data-action="cancel-reason-save" data-id="'+o.id+'">Cancel offer</button></div>');
-}
 function cancelOffer(o,reason,detail){
   o.status="Cancelled"; o.cancelReason={option:reason,detail:detail||null,at:nowISO(),by:(PEOPLE[state.role]||{}).name||"System"};
   freeHiring(o,"offer cancelled — "+reason);
@@ -2932,25 +2814,44 @@ var ACTIONS={
   "goto-cand":function(el){ go("#/candidate/"+el.dataset.id); },
   "goto-req":function(el){ go("#/req/"+el.dataset.id); },
   "cand-move":function(el){ var id=el.dataset.id; var c=CANDS[id]; if(!c) return;
-    var opts=PIPE_STAGES.concat(["Rejected","Failed Reference Check","Withdrawn"]).filter(function(st){ return st!==c.stage; });
-    /* preselect the NEXT pipeline stage (the current column is obvious on the board) */
-    var pre=(PIPE_STAGES.indexOf(c.stage)>=0&&PIPE_STAGES.indexOf(c.stage)+1<PIPE_STAGES.length)?PIPE_STAGES[PIPE_STAGES.indexOf(c.stage)+1]:"";
+    var req=REQS[c.reqId]||null, legacy=!!(req&&req.legacy);
+    var opts=PIPE_STAGES.concat(["Rejected","Failed Reference Check","Withdrawn"]).filter(function(st){ return st!==c.stage&&(st!=="Hired"||legacy); });
+    /* preselect the NEXT pipeline stage (the current column is obvious on the board) — never Hired */
+    var nx=(PIPE_STAGES.indexOf(c.stage)>=0&&PIPE_STAGES.indexOf(c.stage)+1<PIPE_STAGES.length)?PIPE_STAGES[PIPE_STAGES.indexOf(c.stage)+1]:"";
+    var pre=nx==="Hired"?"":nx;
     openModal('<div class="m-h"><h3>'+ic("chevright")+' Move stage — '+esc(c.name)+'</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+
-      field("New stage *",'<select class="select" id="cm-stage">'+opts.map(function(st){ return '<option value="'+st+'"'+(st===pre?" selected":"")+'>'+st+'</option>'; }).join("")+'</select><div class="hint">Default pipeline: Sourced → Screening → HR Interview → Tech Interview → HM Interview → Offer → Hired (customizable per requisition). <b>Hired</b> is set automatically when the offer letter is signed.</div>')+
-      field("Reason / note",'<textarea class="textarea" id="cm-reason" placeholder="e.g. Passed HM panel — recommended to offer (required for Rejected / Failed Reference Check / Withdrawn)"></textarea>')+
-      '<div class="mini">Saved to the candidate\'s stage history (PRD §3). Hired is not a move target — it happens automatically on signing.</div>'+
+      field("New stage *",'<select class="select" id="cm-stage">'+opts.map(function(st){ return '<option value="'+st+'"'+(st===pre?" selected":"")+'>'+st+'</option>'; }).join("")+'</select><div class="hint">Default pipeline: Sourced → Screening → HR Interview → Tech Interview → HM Interview → Offer → Hired (customizable per requisition). '+(legacy?'<b>Legacy requisition (migration):</b> Hired can be set manually for candidates already hired before the ATS — the linked Hiring ID is marked Filled; no offer letter, no People Ops notification.':'<b>Hired</b> is set automatically when the offer letter is signed.')+'</div>')+
+      field("Reason / note",'<textarea class="textarea" id="cm-reason" placeholder="'+(legacy?'e.g. Legacy data migration — employee ID / source record (required for Rejected / Failed Reference Check / Withdrawn / migration Hired)':'e.g. Passed HM panel — recommended to offer (required for Rejected / Failed Reference Check / Withdrawn)')+'"></textarea>')+
+      '<div class="mini">Saved to the candidate\'s stage history (PRD §3). '+(legacy?'Migration Hired fills the Hiring ID and flips the requisition to Filled when no unfilled Hiring IDs remain — it does not create an offer or notify People Ops.':'Hired is not a move target — it happens automatically on signing.')+'</div>'+
       '</div><div class="m-f"><button class="btn btn-ghost" data-action="close-modal">Cancel</button><button class="btn btn-primary" data-action="cand-move-save" data-id="'+id+'">Move stage</button></div>'); },
   "cand-move-save":function(el){ var id=el.dataset.id; var c=CANDS[id]; if(!c) return;
     var to=$("#cm-stage").value, why=$("#cm-reason").value.trim();
+    var req=REQS[c.reqId]||null, legacy=!!(req&&req.legacy);
     if(to===c.stage){ toast("Candidate is already in "+to+".","warn"); return; }
     if(c.stage==="Hired"){ toast("Hired candidates are managed through the offer — use Join Cancelled / No-show (RV-08).","warn"); return; }
     var act=OFFERS.find(function(x){ return x.candidateId===id&&x.status!=="Cancelled"&&!(letterCurrent(x)&&letterCurrent(x).status==="void"); });
-    if(act&&c.stage==="Offer"&&to!=="Offer"){ toast("An active offer ("+act.id+") is tied to this candidate — withdraw or cancel it first.","err"); return; }
+    var draftAct=(act&&act.status==="Draft")?act:null;
+    if(act&&c.stage==="Offer"&&to!=="Offer"&&!(to==="Failed Reference Check"&&draftAct)){ toast("An active offer ("+act.id+") is tied to this candidate — withdraw or cancel it first.","err"); return; }
+    if(to==="Hired"){
+      if(!legacy){ toast("Hired is set automatically when the offer letter is signed — manual Hired is only available on a legacy (migration) requisition.","err"); return; }
+      if(act){ toast("An active offer ("+act.id+") is tied to this candidate — use the offer letter / OL-17 flow instead.","err"); return; }
+      if(!why){ toast("A reason is required for a migration Hired move (e.g. legacy data source / employee ID).","err"); return; }
+      var from=c.stage; c.stage="Hired"; c.outcome={type:"Hired",date:todayISO(),reason:why,migrated:true};
+      c.hist.push(["Hired",todayISO(),"Migrated — already hired: "+why]);
+      var h=c.hir?req.hiringIds.find(function(x){return x.id===c.hir;}):null;
+      if(h){ h.status="Filled"; h.candidate=c.name; h.offerId=null; h.history.unshift({candidate:c.name,event:"Migrated — already hired",date:todayISO(),reason:why}); aLog(null,"hiring",h.id,"Hiring ID filled (migration)",c.name+" — already hired before the ATS; no offer letter"); }
+      if((req.status||"Open")==="Open"&&req.hiringIds.length&&req.hiringIds.every(function(x){ return x.status==="Filled"||x.status==="Cancelled"; })){ req.status="Filled"; aLog(null,"requisition",req.id,"Requisition filled (migration)","all Hiring IDs filled — no unfilled Hiring IDs remain"); }
+      aLog(null,"candidate",id,"Stage moved",from+" → Hired (migration — already hired): "+why);
+      toast(c.name+" marked Hired (migration — already hired)"+(h?" — Hiring ID "+h.id+" filled":"")+". No offer letter, no People Ops notification.","ok");
+      closeModal(); refresh(); return;
+    }
     if(["Rejected","Failed Reference Check","Withdrawn"].indexOf(to)>=0&&!why){ toast("A reason is required for "+to+".","err"); return; }
     var from=c.stage; c.stage=to;
     c.hist.push([to,todayISO(),why||("Moved from "+from+" via the requisition pipeline")]);
     aLog(null,"candidate",id,"Stage moved",from+" → "+to+(why?" — "+why:""));
+    if(to==="Failed Reference Check"&&draftAct){ OFFERS.splice(OFFERS.indexOf(draftAct),1); aLog(draftAct.id,"offer",draftAct.id,"Draft deleted (reference check failed)","OA-07"); }
     if(to==="Offer") toast(c.name+" moved to Offer — Submit Offer is now available.","ok");
+    else if(to==="Failed Reference Check") toast(c.name+" moved to Failed Reference Check"+(draftAct?" — draft "+draftAct.id+" deleted":"")+"; no offer submitted (OA-07).","warn");
     else toast(c.name+": "+from+" → "+to+".","ok");
     closeModal(); refresh(); },
   "cand-reject":function(el){ var id=el.dataset.id; var c=CANDS[id]; if(!c) return;
@@ -3044,10 +2945,17 @@ var ACTIONS={
     aLog(o.id,"step",curVer(o).id,"Question answered",(PEOPLE[state.role]?PEOPLE[state.role].role:state.role)+": "+a+" — offer back with "+(PEOPLE[s2.q.by]?PEOPLE[s2.q.by].role:s2.q.by));
     notify(s2.q.by,o.id,"Answer ready — "+o.id,(PEOPLE[state.role]?PEOPLE[state.role].role:state.role)+" replied: "+a);
     closeModal(); toast("Answer sent — the offer is back with "+(PEOPLE[s2.q.by]?PEOPLE[s2.q.by].role:s2.q.by)+".","ok"); refresh(); },
-  "answer-rc":function(el){ var o=findOffer(el.dataset.id); var s2=openQuestion(o);
+  "answer-rc":function(el){ var o=findOffer(el.dataset.id); if(!o) return; var s2=openQuestion(o);
+    if(!s2||s2.q.to!==state.role){ toast("No open question for you on this offer.","warn"); return; }
+    openModal('<div class="m-h"><h3>'+ic("pencil")+' Request changes - '+o.id+'</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+
+      '<div class="cmt mb8" style="background:#f7f8fa;border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:12.5px">? '+esc(s2.q.question)+'</div>'+
+      field("Comment for Request Changes *",'<textarea class="textarea" id="rc-cmt" placeholder="e.g. Please revise the offer amount / attach the missing document"></textarea>')+
+      '<div class="mini">The offer goes back to the TA as <b>Draft</b>; the comment is saved to the version and the TA is notified.</div>'+
+      '</div><div class="m-f"><button class="btn btn-ghost" data-action="close-modal">Cancel</button><button class="btn btn-primary" data-action="answer-rc-save" data-id="'+o.id+'">Request changes</button></div>'); },
+  "answer-rc-save":function(el){ var o=findOffer(el.dataset.id); var s2=openQuestion(o);
     if(!s2){ toast("No open question.","warn"); return; }
-    var cmt=prompt("Comment for Request Changes (required):","")||"";
-    if(!cmt.trim()){ toast("A comment is required for Request Changes.","err"); return; }
+    var cmt=$("#rc-cmt").value.trim();
+    if(!cmt){ toast("A comment is required for Request Changes.","err"); return; }
     s2.q.status="rc";
     var p=pendingStep(o);
     if(p){ p.status="changes_requested"; p.actedAt=nowISO(); p.comment=cmt; }
@@ -3055,7 +2963,7 @@ var ACTIONS={
     curVer(o).changeRequest={by:state.role,role:PEOPLE[state.role].role,comment:cmt,at:nowISO()};
     aLog(o.id,"step",curVer(o).id,"Changes requested — back to Draft",(PEOPLE[state.role]?PEOPLE[state.role].role:state.role)+" — "+cmt);
     notify("ta",o.id,"Changes requested — "+o.id,(PEOPLE[state.role]?PEOPLE[state.role].role:state.role)+": "+cmt+" — the offer is back in Draft; update and resubmit.");
-    toast("Changes requested — the offer is back in Draft.","warn"); refresh(); },
+    closeModal(); toast("Changes requested — the offer is back in Draft.","warn"); refresh(); },
   "add-approver":function(el){ var o=findOffer(el.dataset.id); if(!o) return;
     var roles=[["sr_lead_ta","Senior Lead TA"],["sr_lead_pgx","Senior Lead PGX"],["pp","People Partner"],["fh","Function Head"],["c_level","C-Level"],["cfo","CFO"],["hop","Head of People"]];
     openModal('<div class="m-h"><h3>'+ic("plus")+' Add approver (AE-05)</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+
@@ -3219,11 +3127,6 @@ var ACTIONS={
       '<div class="mini">PandaDoc document is voided, People Ops is told to stop onboarding, the Hiring ID is released, and its open date resets to today. '+prd("RV-08")+'</div></div>'+
       '<div class="m-f"><button class="btn btn-ghost" data-action="close-modal">Cancel</button><button class="btn btn-danger" data-action="no-show-save" data-id="'+o.id+'">Record No-show</button></div>'); },
   "no-show-save":function(el){ var o=findOffer(el.dataset.id); var why=$("#ns-reason")?$("#ns-reason").value.trim():""; closeModal(); recordNoShow(o,why); },
-  "cancel-reason-save":function(el){ var o=findOffer(el.dataset.id); if(!o||!PENDING_CANCEL) return;
-    var reason=$("#cx-reason").value; var detail=reason==="Others"?($("#cx-detail").value.trim()||null):null;
-    if(reason==="Others"&&!detail){ toast("Fill the detail for Others.","err"); return; }
-    var pc=PENDING_CANCEL; PENDING_CANCEL=null;
-    if(pc.after) pc.after(reason,detail); else { cancelOffer(o,reason,detail); closeModal(); refresh(); } },
   "withdraw":function(el){ var o=findOffer(el.dataset.id); if(!o) return;
     cancelOffer(o,"Withdrawn by TA",null);
     aLog(o.id,"hiring",o.hir,"Hiring ID released","offer withdrawn — no open-date reset (RV-06)");
@@ -3311,7 +3214,7 @@ var ACTIONS={
     h.candidate=null; h.offerId=null; h.status=(mode==="Cancelled"?"Cancelled":"On Hold");
     h.history.unshift({candidate:candName,event:"Hiring ID "+mode,date:todayISO(),reason:why});
     aLog(null,"hiring",hir,"Hiring ID "+mode,"open date NOT reset (§7.4) — by PP");
-    closeModal(); toast("Hiring ID "+hir+" → "+mode+"; open date reset.","warn"); refresh(); },
+    closeModal(); toast("Hiring ID "+hir+" → "+mode+"; open date NOT reset.","warn"); refresh(); },
   "bulk-approve":function(){ var ids=Object.keys(bulkSel).filter(function(k){return bulkSel[k];}); if(!ids.length) return;
     var done=0; ids.forEach(function(id){ var o=findOffer(id); var p=o?pendingStep(o):null;
       if(o&&p&&p.role===state.role){ p.status="approved"; p.actedAt=nowISO(); done++;
@@ -3475,7 +3378,6 @@ document.addEventListener("change",function(e){
   if(k==="switch-role"){ state.role=el.value; state.bellOpen=false; waitTab="waiting"; olTab="pending"; bulkSel={}; go(defaultRoute()); }
   else if(k==="toggle-refs"){ state.showRefs=el.checked; document.body.classList.toggle("norefs",!state.showRefs); }
   else if(k==="filter-status"){ listFilter.status=el.value; refresh(); }
-  else if(k==="cx-reason"){ var box=$("#cx-others"); if(box) box.style.display=el.value==="Others"?"block":"none"; }
   else if(k==="filter-fn"){ listFilter.fn=el.value; refresh(); }
   else if(k==="filter-ta"){ listFilter.ta=el.value; refresh(); }
   else if(k==="filter-stuck"){ listFilter.stuck=el.value; refresh(); }
