@@ -464,6 +464,7 @@ var REQS={
  "REQ-2026-0138":{id:"REQ-2026-0138",title:"Regional Ops Manager",fn:"Channel Operations",division:"Channel Operations",dept:"Regional Ops",grade:"C",compMin:18000000,compMax:23500000,headcount:1,hcType:"New Headcount",empType:"Full-time",loc:"DKI Jakarta",sla:30,openDate:"2026-10-20",hiringIds:[{id:"HIR-138-1",status:"In Use",candidate:"Rizky Pratama",openDate:"2026-10-20",history:[]}],history:[]},
  "REQ-2026-0139":{id:"REQ-2026-0139",title:"Warehouse Staff — Bekasi",fn:"Channel Operations",division:"Channel Operations",dept:"Warehouse",grade:"B",compMin:5500000,compMax:6800000,headcount:1,hcType:"New Headcount",empType:"Contract",loc:"Kota Bekasi",sla:27,openDate:"2026-11-12",hiringIds:[{id:"HIR-139-1",status:"In Use",candidate:"Dewi Lestari",openDate:"2026-11-12",history:[]},{id:"HIR-139-2",status:"Open",openDate:"2026-11-12",history:[]}],history:[]},
  "REQ-2026-0141":{id:"REQ-2026-0141",title:"Regional General Manager",fn:"Channel Operations",division:"Channel Operations",dept:"Regional GM",grade:"E",compMin:58000000,compMax:72000000,headcount:1,hcType:"New Headcount",empType:"Full-time",loc:"DKI Jakarta",sla:40,openDate:"2026-11-02",hiringIds:[{id:"HIR-141-1",status:"In Use",candidate:"Andre Kurniawan",openDate:"2026-11-02",history:[]}],history:[]},
+ "REQ-2026-0147":{id:"REQ-2026-0147",title:"Intern — Channel Operations",fn:"Channel Operations",division:"Channel Operations",dept:"Field Sales",grade:"-",compMin:2500000,compMax:3500000,headcount:2,hcType:"New Headcount",empType:"Internship",loc:"DKI Jakarta",sla:27,openDate:"2026-12-01",hiringIds:[{id:"HIR-147-1",status:"In Use",candidate:"Bima Aditya",openDate:"2026-12-01",history:[]},{id:"HIR-147-2",status:"Open",openDate:"2026-12-01",history:[]}],history:[]},
  "REQ-2025-0091":{id:"REQ-2025-0091",title:"Store Supervisor — Legacy (migrated)",fn:"Channel Operations",division:"Channel Operations",dept:"Retail",grade:"B",compMin:6500000,compMax:8000000,headcount:1,hcType:"Backfill",empType:"Full-time",loc:"DKI Jakarta",sla:27,openDate:"2025-08-04",legacy:true,hiringIds:[{id:"HIR-091-1",status:"Open",openDate:"2025-08-04",history:[]}],history:[]}
 };
 
@@ -497,6 +498,11 @@ var CANDS={
    sc:{tech:4,comm:5,culture:5,overall:4.6,hrScore:8.6},hist:[["Sourced","2026-11-18",""],["Screening","2026-11-20",""],["HR Interview","2026-11-24","Passed (8.6/10)"],["HM Interview","2026-11-27","Strong — owned 90+ modern-trade accounts before"],["Offer","2026-11-29","Moved to Offer — ready to submit"]]},
  cand_rio:{id:"cand_rio",name:"Rio Saputro",pos:"Warehouse Staff — Bekasi",reqId:"REQ-2026-0139",stage:"Offer",hir:"HIR-139-2",
    sc:{tech:3,comm:3,culture:4,overall:3.3,hrScore:6.9},hist:[["Sourced","2026-11-24",""],["Screening","2026-11-26",""],["HR Interview","2026-11-28","Passed (6.9/10)"],["Offer","2026-11-30","Moved to Offer — ready to submit"]]},
+ /* internship demo — OFR-0098 (In Approval) + Alya ready to submit (Internship) */
+ cand_bima:{id:"cand_bima",name:"Bima Aditya",pos:"Intern — Channel Operations",reqId:"REQ-2026-0147",stage:"Offer",hir:"HIR-147-1",
+   sc:{tech:4,comm:4,culture:4,overall:4.0,hrScore:7.6},hist:[["Sourced","2026-11-20",""],["Screening","2026-11-22",""],["HR Interview","2026-11-25","Passed (7.6/10)"],["HM Interview","2026-11-28","Recommended — available Jan"],["Offer","2026-12-01","Offer submitted — Internship (OFR-0098)"]]},
+ cand_alya:{id:"cand_alya",name:"Alya Rahmawati",pos:"Intern — Channel Operations",reqId:"REQ-2026-0147",stage:"Offer",hir:"HIR-147-2",
+   sc:{tech:4,comm:4,culture:4,overall:4.0,hrScore:8.0},hist:[["Sourced","2026-11-24",""],["Screening","2026-11-26",""],["HR Interview","2026-11-30","Passed (8.0/10) — strong ops analytics coursework"],["HM Interview","2026-12-01","Recommended (8/10) — final-year student, available Jan"],["Offer","2026-12-02","Moved to Offer — ready to submit (Internship demo)"]]},
  cand_putri:{id:"cand_putri",name:"Putri Ramadhani",pos:"Rider",reqId:"REQ-2026-0145",stage:"HR Interview",hir:null,
    sc:{tech:3,comm:4,culture:4,overall:3.7,hrScore:7.4},hist:[["Sourced","2026-11-26",""],["Screening","2026-11-27",""],["HR Interview","2026-11-29","Passed (7.4/10)"]]},
  cand_nadia:{id:"cand_nadia",name:"Nadia Safira",pos:"Area Sales Supervisor",reqId:"REQ-2026-0142",stage:"HM Interview",hir:null,
@@ -602,6 +608,17 @@ var OFFERS=[
   ],
   verbal:null,letters:[]
  },
+ {id:"OFR-0098",candidateId:"cand_bima",reqId:"REQ-2026-0147",hir:"HIR-147-1",fn:"Channel Operations",taOwner:"ta",status:"In Approval",createdAt:"2026-12-01T10:00",versions:[
+   {no:1,id:"OFR-0098-V1",contractType:"Internship",scenario:"standard",assessed:"B2",suggested:null,lastGross:2000000,offerMin:3000000,offerMax:3000000,final:null,
+    esop:null,signOn:null,targetJoin:"2027-01-11",location:"DKI Jakarta",status:"In Approval",
+    rationale:{challenges:"",revisit:"",core:"Final-year student with strong ops analytics coursework; available for a 6-month industrial work practice placement.",gradeRec:"Assessed grade B2"},
+    biz:{reason:"Industrial work practice (internship) — early talent pipeline",workload:"Field Sales ops reporting + territory admin support (2 FTEs at 115%)",impact:"Reporting backlog; no incremental headcount budget for a full-time hire",automation:"Reporting partially automated; field admin support still manual",projects:"Q1 2027 territory dashboard rollout"},
+    docs:{refcheck:"na",payslips:"na",ktp:"ok",certificate:"ok",pddikti:"ok"},
+    flags:{},
+    chain:[st(1,"sr_lead_pgx","pending"),st(2,"hop","pending")],chainNote:"Freelance/Intern — Sr. Lead PGX → Head of People (final), in every scenario; no Function Head, no C-Level"}
+  ],
+  verbal:null,letters:[]
+ },
  {id:"OFR-0095",candidateId:"cand_eko",reqId:"REQ-2026-0142",hir:"HIR-142-3",fn:"Channel Operations",taOwner:"ta",status:"Draft",createdAt:"2026-11-28T16:45",versions:[
    {no:1,id:"OFR-0095-V1",contractType:"PKWTT",scenario:"standard",assessed:"B2",suggested:"B2",lastGross:7800000,offerMin:8900000,offerMax:9300000,final:null,
     esop:null,signOn:null,targetJoin:"2027-01-04",location:"DKI Jakarta",status:"Draft",
@@ -662,7 +679,7 @@ function gradeFor(amount,ss){ if(!ss||!SS_CODES[ss]) return null; var rs=SS_CODE
   return null; }
 function letterOf(g){ return g?g[0]:""; }
 function reqSs(req){ var base=req.title.replace(/ —.*$/,""); return SSCODE_MAP[base]||SSCODE_MAP[req.title]||null; }
-function subGradeLabel(req){ var g=gradeFor(req.compMax,reqSs(req)); return g?("up to "+g):"(SS data pending)"; }
+function subGradeLabel(req){ var g=gradeFor(req.compMax,reqSs(req)); if(!g&&/^intern/i.test(req.title||"")) return "no SS code — Freelance/Intern (GS-01)"; return g?("up to "+g):"(SS data pending)"; }
 function umpFor(loc){ for(var i=0;i<MIN_WAGE.length;i++) if(MIN_WAGE[i].location===loc) return MIN_WAGE[i].amount; return 0; }
 
 /* ── 7. Access control (PRD §6) ───────────────────────────────── */
@@ -803,6 +820,7 @@ function chainFor(v,offer){
     ["2026-11-26T09:30","ta","OFR-0097","version","OFR-0097-V1","Offer submitted","E1 with ESOP + sign-on → C-Level & CFO in chain"],
     ["2026-11-27T16:00","sr_lead_pgx","OFR-0097","step","OFR-0097-V1","Approved","Comp within band; ESOP per grant letter."],
     ["2026-11-27T14:00","ta","OFR-0094","version","OFR-0094-V1","Offer submitted","Freelance — Sr. Lead PGX → Head of People (final)"],
+    ["2026-12-01T10:00","ta","OFR-0098","version","OFR-0098-V1","Offer submitted","Internship — Sr. Lead PGX → Head of People (final); no reference check"],
     ["2026-11-28T16:45","ta","OFR-0095","offer","OFR-0095","Draft created",""]
   ];
   seeds.forEach(function(s){ AUDIT.push({id:auditSeq++,ts:s[0],actor:PEOPLE[s[1]]?PEOPLE[s[1]].name:s[1],role:s[1],offerRef:s[2],entity:s[3],entityId:s[4],action:s[5],detail:s[6]||""}); });
@@ -1497,7 +1515,7 @@ function versionCardHtml(o,ver,isCur,hideDup){
     (hideDup?"":'<dt>Last salary</dt><dd>'+(ver.lastGross?money(o,ver.lastGross)+" (gross)":"")+(ver.lastGross&&ver.lastNet?" · ":"")+(ver.lastNet?money(o,ver.lastNet)+" (net)":"")+((ver.lastGrossEst&&canMoney)?' <span class="mini">(est. gross '+idr(ver.lastGrossEst)+')</span>':"")+'</dd>')+
     (hideDup?"":(ver.expectedGross?'<dt>Expected salary (gross)</dt><dd>'+money(o,ver.expectedGross)+' <span class="mini">('+pctVsGross(ver.expectedGross,ver.lastGross).txt+' vs last gross)</span></dd>':""))+
     (hideDup?"":'<dt>Offer '+((ver.offerMax!=ver.offerMin)?'(range)':'')+'</dt><dd>'+money(o,ver.offerMin)+(ver.offerMax!=ver.offerMin?" – "+money(o,ver.offerMax):"")+'</dd>')+
-    '<dt>Budget (requisition)</dt><dd>'+money(o,req.compMin)+' – '+money(o,req.compMax)+(canMoney?' <span class="mini">('+subGradeLabel(req)+')</span>':"") + ' '+prd("§7.3")+'</dd>'+
+    '<dt>Budget (requisition)</dt><dd>'+money(o,req.compMin)+' – '+money(o,req.compMax)+(canMoney?' <span class="mini">('+(fre?"no SS code — GS-01":subGradeLabel(req))+')</span>':"") + ' '+prd("§7.3")+'</dd>'+
     (ver.final?'<dt>Final (verbal)</dt><dd>'+money(o,ver.final)+'</dd>':"")+
     (hideDup?"":'<dt>% increase</dt><dd>'+(canMoney?increaseTxt(ver):"••")+'</dd>')+
     '<dt>Potential/target join</dt><dd>'+fmtD(ver.targetJoin)+'</dd>'+
@@ -1859,7 +1877,7 @@ function pageOfferNew(qs){
     '<div class="frow3">'+
     '<div class="field" id="fld-kids" style="'+(kidsShow?"":"display:none")+'"><span class="label">Number of kids *</span><input class="input" name="kids" type="number" min="0" step="1" value="'+esc(kidsVal)+'" placeholder="e.g. 1"><div class="hint">Required when marital status is Married or Widow.</div></div>'+
     field("Target join date *",'<input class="input" name="targetJoin" type="date" value="'+sn("targetJoin","2027-01-04")+'">')+
-    field("Grade / budget (requisition)",'<input class="input" value="'+req.grade+' · '+jt(req.compMin)+' – '+jt(req.compMax)+' ('+subGradeLabel(req)+')" readonly title="'+idr(req.compMin)+' – '+idr(req.compMax)+'">')+'</div>'+
+    field("Grade / budget (requisition)",'<input class="input" id="f-budget" data-grade="'+esc(req.grade)+'" data-min="'+req.compMin+'" data-max="'+req.compMax+'" data-sub="'+esc(subGradeLabel(req))+'" value="'+(FREELANCE_FAMILY.indexOf(ctSel)>=0?"No SS code (GS-01) · "+jt(req.compMin)+" – "+jt(req.compMax):esc(req.grade+" · "+jt(req.compMin)+" – "+jt(req.compMax)+" ("+subGradeLabel(req)+")"))+'" readonly title="'+idr(req.compMin)+' – '+idr(req.compMax)+'">')+'</div>'+
     '<div class="frow3">'+
     field("Direct manager",'<input class="input" value="Gilang Ramadhan (HM)" readonly>')+
     field("Employment type",'<input class="input" value="'+esc(req.empType)+' · '+esc(req.hcType)+'" readonly>')+
@@ -2014,7 +2032,7 @@ function pageLetter(id){
   var defOffer=d.offerDate||todayISO();
   var defFirst=d.firstDay||v.targetJoin||addDays(defOffer,14);
   var defSign=(d.signingDays!=null?d.signingDays:2);
-  var defMonths=d.contractMonths||(grp==="PKWT"?6:3);
+  var defMonths=d.contractMonths||(grp==="PKWT"||grp==="INTERN"?6:3);
   var defAdjM=d.adjustmentMonths||0, defAdjD=d.adjustmentDays||0;
   var defPay=d.paymentType&&d.paymentType!=="—"?d.paymentType:"Monthly";
   var defPlace=d.placeDob||"", defNik=d.nik||"", defSchool=d.school||"", defRem=d.remarks||"";
@@ -2396,12 +2414,12 @@ function helpModal(){
   var rows=[
     ["Rani Wijaya — Talent Partner","Open a <b>Requisition</b> → pipeline → move candidate to <b>Offer</b> → <b>Submit Offer</b> (one offer per Hiring ID; confirm the reference check PASSED (not required for Freelance/Intern); only reference check PDF + KTP are required docs; candidate type is required). Drafts can be saved empty and <b>continued later</b> (Edit draft / Continue draft). On approved offers, record verbal, then <b>Create Offer Letter</b> → fill manual fields (N-1 is blank by default) → generate PDF → <b>Submit for Admin TA review</b>. After signing: renegotiation before first day (within the approved offer range → no re-approval; above it → full re-approval; the old signed letter becomes <b>Void (Replaced)</b> when the new letter is sent — the Hiring ID stays Filled and its open date is not reset), cancel join, or <b>No-show</b> if the first day passed (PandaDoc is voided, the Hiring ID is released, and its open date resets to the event date). On a <b>Legacy (migration)</b> requisition (separate flag), Move stage → Hired is allowed for candidates already hired before the ATS: reason required, linked Hiring ID must be free and is marked Filled (requisition flips to Filled when no unfilled Hiring IDs remain), no offer letter and no People Ops notification."],
     ["Maya Anggraini — Sr. Lead TA","<b>Approvals</b> → <i>Waiting for me</i> → approve or request changes on OFR-0093 (moves to <i>Approved by me</i>, not removed). She is also <b>Admin TA</b>: <b>Approvals → Letter reviews tab</b> → review draft OLs → <b>Approve &amp; send</b>, <b>Approve → manual send (OL-17)</b>, or <b>Request changes</b>."],
-    ["Kevin Halim — Sr. Lead PGX","<b>Offers</b> shows submitted offers read-only (drafts hidden); he can act only when an offer reaches his step (VS-06). Approve OFR-0093 (next step), OFR-0094 (freelance), OFR-0097 (E1)."],
+    ["Kevin Halim — Sr. Lead PGX","<b>Offers</b> shows submitted offers read-only (drafts hidden); he can act only when an offer reaches his step (VS-06). Approve OFR-0093 (next step), OFR-0094 (freelance), OFR-0097 (E1), OFR-0098 (internship — first step)."],
     ["Sarah Lim — People Partner","<b>Confirms</b> the <b>Role Re-leveling</b> level change (OFR-0092) — she inputs the new role title + grade (this is a confirmation, not an approval). Sees submitted D-tier offers in her function read-only (VS-06). Can see SS Code data for her own functions."],
     ["Budi Santoso — Function Head","<b>Offers</b> shows submitted offers in his own function read-only (VS-06) — he acts when an offer reaches his step. Note <b>Role Re-leveling</b> is reviewed by Function Head <i>before</i> Sr. Lead PGX (OFR-0092)."],
     ["Andini Pratama — C-Level","Only needed for grade E (OFR-0097). Note the <b>C-Level exception</b> skipped steps on grade B–D offers (settings-managed in Function Setup)."],
     ["Ratna Kusuma — CFO","Approves OFR-0097 as the LAST step because of ESOP + sign-on — in every scenario, even when the C-Level exception applies. If she were also a function's C-Level, one approval would cover both (AE-07)."],
-    ["Lina Kartika — Head of People","Approves deviations/re-leveling (OFR-0093, OFR-0092 chain) and is the FINAL approver for Freelance/Intern (OFR-0094: Sr. Lead PGX → Head of People). Sees all ongoing offers — and can view the audit log."],
+    ["Lina Kartika — Head of People","Approves deviations/re-leveling (OFR-0093, OFR-0092 chain) and is the FINAL approver for Freelance/Intern (OFR-0094, OFR-0098: Sr. Lead PGX → Head of People). Sees all ongoing offers — and can view the audit log."],
     ["Gilang Ramadhan — Hiring Manager","<b>Status only</b> — salary hidden. Can send a note to TA."],
     ["Putri Maharani — People Ops","<b>Offer Letters</b> — sees signed letters plus Void / Replaced letters (so you always know which letter is in force) — salary visible; notified to stop onboarding on decline/cancel/no-show."],
     ["Dimas Prakoso — Lead TA","<b>Approvals → Letter reviews tab</b> → review draft OLs → <b>Approve &amp; send via PandaDoc</b>, <b>Approve → manual send (OL-17)</b> (download PDF → send by hand → OL email with the link), or <b>Request changes</b>. Tabs: Pending review / Reviewed. Submitted by 16:00 = reviewed same day."],
@@ -2410,7 +2428,8 @@ function helpModal(){
   var h='<div class="m-h"><h3>'+ic("help")+' How to demo</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+
     '<div class="alert info">'+ic("info")+'<div>Switch personas with <b>Viewing as</b> (top bar). Every action updates status, timeline, notifications and the audit log. State resets on reload.</div></div>'+
     rows.map(function(r){ return '<div class="mb8"><b>'+esc(r[0])+'</b><div class="mini">'+r[1]+'</div></div>'; }).join("")+
-    '<div class="sep"></div><div class="mini">OL templates: PKWTT, PKWTT with ESOP, PKWT, Freelance, Internship (5 types; Freelance Extension is no longer used, MT Ops is planned for later). Seeded scenarios: Standard (signed), PKWT letter in signing, Compensation Deviation (in approval), Re-leveling (PP confirmation → staged, applied at verbal accept), Freelance (Sr. Lead PGX → Head of People), E1 with ESOP+sign-on (ends at the CFO), negotiation V2 rejected (RV-05 decision deadline), renegotiation completed (old letter Void — Replaced), Cancelled offer with reason, draft (missing docs).</div></div>';
+    '<div class="sep"></div><div class="mini">OL templates: PKWTT, PKWTT with ESOP, PKWT, Freelance, Internship (5 types; Freelance Extension is no longer used, MT Ops is planned for later). Seeded scenarios: Standard (signed), PKWT letter in signing, Compensation Deviation (in approval), Re-leveling (PP confirmation → staged, applied at verbal accept), Freelance (Sr. Lead PGX → Head of People), Internship (OFR-0098: 2-step chain, no SS code/grade, no ref check, ESOP/sign-on off, Internship letter with identity fields — REQ-2026-0147), E1 with ESOP+sign-on (ends at the CFO), negotiation V2 rejected (RV-05 decision deadline), renegotiation completed (old letter Void — Replaced), Cancelled offer with reason, draft (missing docs).</div>'+
+    '<div class="sep"></div><div class="mini"><b>Internship demo (REQ-2026-0147 — Intern, Channel Operations):</b> (1) As <b>Rani Wijaya</b> open candidate <b>Alya Rahmawati</b> (HIR-147-2, Offer stage) → <b>Submit Offer</b> → set Contract type <b>Internship</b>: the live panel shows <i>No SS Code</i> + budget max Rp3.500.000 + chain preview Sr. Lead PGX → Head of People; ESOP/sign-in bonus are disabled; Reference check PDF shows “not required for Freelance &amp; Intern” (only KTP is required); an allowance above Rp3.500.000 turns into Compensation Deviation with justification fields. Submit → approve as Sr. Lead PGX then Head of People → record verbal Accepted → Create Offer Letter (Internship — Acceptance letter, Intern identity fields, gross-only allowance, default 6 months) → submit for Admin TA review. (2) Or start from seeded <b>OFR-0098</b> (Bima Aditya, In Approval) to demo the 2-step approval + Internship letter directly.</div></div>';
   openModal(h,true);
 }
 function emailModal(o){
@@ -3648,6 +3667,8 @@ function offerFormLive(f){
   if(showSingle&&f.offerMin&&!f.offerMin.value&&f.offerMax&&f.offerMax.value) f.offerMin.value=f.offerMax.value;
   /* item 4.2: ESOP / sign-on never applies to Freelance/Intern — disable the inputs live. */
   var isFre=FREELANCE_FAMILY.indexOf(f.contractType.value)>=0;
+  var fb=document.getElementById("f-budget");
+  if(fb) fb.value=isFre?("No SS code (GS-01) · "+jt(+fb.dataset.min)+" – "+jt(+fb.dataset.max)):(fb.dataset.grade+" · "+jt(+fb.dataset.min)+" – "+jt(+fb.dataset.max)+" ("+fb.dataset.sub+")");
   ["esopOn","esopAmount","signOnOn","signOnAmount"].forEach(function(n){ if(f[n]) f[n].disabled=isFre; });
   var esopAmt=document.getElementById("fld-esopAmount"); if(esopAmt) esopAmt.style.display=(!isFre&&f.esopOn&&f.esopOn.value==="yes")?"":"none";
   var signAmt=document.getElementById("fld-signOnAmount"); if(signAmt) signAmt.style.display=(!isFre&&f.signOnOn&&f.signOnOn.value==="yes")?"":"none";
