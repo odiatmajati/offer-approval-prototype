@@ -1199,8 +1199,7 @@ function pageWaiting(){
       '<div style="flex:1;min-width:240px"><div class="flex"><a href="#/candidate/'+o.candidateId+'"><b>'+esc(c.name)+'</b></a><span class="muted">·</span><span>'+esc(c.pos)+'</span><span class="badge b-outline">'+o.id+'</span>'+scenarioBadge(v.scenario)+(bulkable?"":'<span class="mini">— approve individually</span>')+badge+qWait+'</div>'+
       '<div class="mini mt8">Offer '+money(o,v.offerMax)+' · Budget '+money(o,REQS[o.reqId].compMax)+' · Assessed grade '+v.assessed+' · Target join '+fmtD(v.targetJoin)+'</div>'+
       '<div class="mini">Waiting '+wDays+' working day'+(wDays===1?"":"s")+' · Submitted '+fmtDT(o.createdAt)+'</div></div>'+
-      '<div class="flex right"><button class="btn btn-outline btn-sm" data-action="preview-email" data-id="'+o.id+'">'+ic("mail")+' Email</button>'+
-      '<a class="btn btn-outline btn-sm" href="#/offer/'+o.id+'">'+ic("eye")+' Review</a>'+
+      '<div class="flex right"><a class="btn btn-outline btn-sm" href="#/offer/'+o.id+'">'+ic("eye")+' Review</a>'+
       '<button class="btn btn-primary btn-sm" data-action="approve-step" data-id="'+o.id+'">'+ic("check")+' Approve</button></div></div></div>';
   });
   h+='<div class="mini mt8">After you approve, the offer moves to <b>Approved by me</b> (it is not removed). Approvals from email use a secure one-time link that expires (72h), then confirms in the ATS. '+prd("AP-03")+' · Reminders after 1 working day, escalation to TA and Admin TA after 2. '+prd("AP-07")+'</div>';
@@ -1466,8 +1465,8 @@ function pageOfferBody(o,embedded){
   o.versions.forEach(function(ver){
     h+=versionCardHtml(o,ver,ver===v); /* banner kini ramping — kartu versi selalu tampil penuh */
   });
-  /* verbal panel for TA */
-  if(taOwns(o)&&(o.status==="Approved")){
+  /* verbal panel for TA - only until the verbal result is recorded (hidden once Accepted and the offer moves to the OL step) */
+  if(taOwns(o)&&o.status==="Approved"&&!o.verbal){
     h+='<div class="card mb16" style="border-color:#bfe8cd"><div class="card-h"><h3>'+ic("user")+' Verbal offer</h3></div><div class="card-b">'+
       '<div class="mini mb8">All approvals done — record the verbal offer result. '+prd("RV-01")+'</div>'+
       '<div class="flex"><button class="btn btn-success" data-action="verbal-accept" data-id="'+o.id+'">'+ic("check")+' Accepted</button>'+
@@ -1593,7 +1592,7 @@ function pageOffer(id){
   if(!canViewOffer(o))
     return '<div class="empty">This offer is not visible to your role.'+(state.role!=="ta"&&state.role!=="lead_ta"&&state.role!=="admin"&&state.role!=="hop"&&state.role!=="hm"?" Only approvers in its chain see submitted offers read-only (VS-06) - drafts are hidden.":"")+' <span class="prdf">VS-06</span></div>';
   var c=CANDS[o.candidateId];
-  var h='<div class="page-head"><a class="btn btn-ghost btn-sm" href="#/candidate/'+o.candidateId+'">'+ic("back")+' '+esc(c.name)+'</a></div>';
+  var h='<div class="page-head"><button class="btn btn-ghost btn-sm" data-action="nav-back">'+ic("back")+' Back</button></div>';
   h+='<div class="page-head"><div><h1>'+o.id+' <span style="font-weight:400;color:var(--muted)">· '+esc(c.pos)+'</span></h1>'+
     '<div class="sub flex">'+statusBadge(o.status)+(o.status==="Cancelled"&&o.cancelReason?'<span class="badge b-red">'+ic("x",10)+' '+esc(o.cancelReason.option)+(o.cancelReason.detail?" — "+esc(o.cancelReason.detail):"")+'</span>':"")+scenarioBadge(curVer(o).scenario)+flagChips(curVer(o))+(o.renegotiating?'<span class="badge b-purple">Renegotiating</span>':"")+'</div></div>'+
     '<div class="actions">'+(taOwns(o)&&curVer(o).chain.length?'<a class="btn btn-outline" href="#/req/'+o.reqId+'">'+ic("briefcase")+' Requisition</a>':"")+'</div></div>';
@@ -2801,6 +2800,7 @@ var ACTIONS={
   "audit-log":function(){ go("#/audit"); },
   "help":function(){ helpModal(); },
   "close-modal":function(){ closeModal(); },
+  "nav-back":function(){ navBack(); },
   "overlay-close":function(el,e){ if(e.target.classList.contains("overlay")) closeModal(); },
   "toggle-bell":function(){ state.bellOpen=!state.bellOpen; renderHeader(); },
   "wait-tab":function(el){ waitTab=el.dataset.tab; refresh(); },
@@ -3321,12 +3321,22 @@ function parseHash(){
   return {key:key,arg:arg,sub:sub,qs:qs};
 }
 function go(hash){ location.hash=hash; }
+/* In-app back stack: Back returns to the previously visited page (not a fixed page). */
+var navStack=[], navCur="", navBacking=false;
+function navBack(){
+  var prev=navStack.pop();
+  navBacking=true;
+  if(prev&&prev!==location.hash) go(prev); else go(defaultRoute());
+}
 function render(){
   var r=parseHash();
-  state.route=location.hash||defaultRoute();
+  var here=location.hash||defaultRoute();
+  if(!location.hash||location.hash==="#/"||location.hash==="#"){ go(defaultRoute()); return; }
+  if(navCur&&here!==navCur&&!navBacking&&here.indexOf("#/letter-reviews")!==0){ navStack.push(navCur); if(navStack.length>40) navStack.shift(); }
+  navBacking=false; navCur=here;
+  state.route=here;
   renderSidebar(); renderHeader();
   var key=r.key, content="";
-  if(!location.hash||location.hash==="#/"||location.hash==="#"){ go(defaultRoute()); return; }
   var guard;
   if(key==="offers"&&r.arg==="new") guard="offerNew";
   else if(key==="offers") guard="offers";
@@ -3343,7 +3353,7 @@ function render(){
     else if(key==="offer"&&r.sub==="edit"){ content=pageOfferNew({draft:r.arg}); }
     else if(key==="offers"){ content=pageOffers(); }
     else if(key==="waiting"){ content=pageWaiting(); }
-    else if(key==="letter-reviews"){ waitTab="letters"; go("#/waiting"); return; }
+    else if(key==="letter-reviews"){ waitTab="letters"; navBacking=true; go("#/waiting"); return; }
     else if(key==="letters"){ content=pageLetters(); }
     else if(key==="candidates"){ content=pageCandidates(); }
     else if(key==="candidate"){ content=pageCandidate(r.arg); }
@@ -3389,7 +3399,7 @@ document.addEventListener("click",function(e){
 document.addEventListener("change",function(e){
   var el=e.target.closest("[data-change]"); if(!el) return;
   var k=el.dataset.change;
-  if(k==="switch-role"){ state.role=el.value; state.bellOpen=false; waitTab="waiting"; olTab="pending"; bulkSel={}; go(defaultRoute()); }
+  if(k==="switch-role"){ state.role=el.value; state.bellOpen=false; waitTab="waiting"; olTab="pending"; bulkSel={}; navStack=[]; navCur=""; go(defaultRoute()); }
   else if(k==="toggle-refs"){ state.showRefs=el.checked; document.body.classList.toggle("norefs",!state.showRefs); }
   else if(k==="filter-status"){ listFilter.status=el.value; refresh(); }
   else if(k==="filter-fn"){ listFilter.fn=el.value; refresh(); }
