@@ -243,6 +243,7 @@ input[type=checkbox]{accent-color:var(--primary);width:15px;height:15px}
 .pcard{background:#fff;border:1px solid var(--border);border-radius:8px;padding:8px;margin-bottom:8px}
 /* sticky live summary beside the offer form; stacks on narrow screens */
 .live-stick{position:sticky;top:70px;align-self:flex-start;max-height:calc(100vh - 90px);overflow:auto}
+#live-panel{padding:14px 16px}
 @media(max-width:960px){.live-stick{position:static;max-height:none}}
 /* AP-06 (v0.4): phone-friendly approval detail — stack the columns instead of horizontal scroll */
 @media(max-width:760px){
@@ -1742,7 +1743,11 @@ function livePanel(f,cid){
   var res=computeScenario(v,req);
   liveScenario=res.scenario;
   var h='';
-  if(!has){ h+='<div class="mini muted">Type a proposed number to see the grade suggestion and scenario live.</div>'; return h; }
+  if(!has){
+    h+='<div class="mini muted" style="line-height:1.55">Fill <b>Offer plan</b> (min / max) to see the pay grade, scenario, flags, % increase and approval chain live.</div>';
+    if(v.expectedGross){ var pe0=pctVsGross(v.expectedGross,v.lastGross); h+='<div class="mini mt8">Expected salary: '+idr(v.expectedGross)+' <span class="badge pct-chip '+pe0.cls+'">'+pe0.txt+'</span> <span class="mini muted">vs last salary gross</span></div>'; }
+    return h;
+  }
   var top=Math.max(lo||0,hi||0);
   if(FREELANCE_FAMILY.indexOf(v.contractType)>=0){
     h+='<div class="flex mb8"><span class="mini">No SS Code (GS-01)</span><span class="mini">· Requisition budget max: <b>'+idr(req.compMax)+'</b></span></div>';
@@ -1949,7 +1954,7 @@ function pageOfferNew(qs){
       }).join("")+
       '<div class="hint">Choose the file for each document (PDF, JPG or PNG, max 5 MB; the reference check must be a PDF). The file name and size appear on the row — prototype files stay in this browser tab only. Required docs: reference check PDF (<b>not required for Freelance &amp; Internship</b>) and KTP; submit is blocked when a required file is missing without a reason. The reference check must PASS before the offer is submitted — a failed reference check moves the candidate to <b>Failed Reference Check</b> and deletes any draft (OA-07). '+prd("OA-07")+'</div></fieldset>';
     })();
-  h+='</div><div><div id="live-panel" class="card live-stick" style="background:#fbfcfe">'+livePanel({offerMin:{value:sn("offerMin")},offerMax:{value:sn("offerMax")},offerSingle:{value:""},assessed:{value:sn("assessed","B2")},contractType:{value:ctSel},location:{value:req.loc},challenges:{value:sv("challenges")}},cid)+'</div><div class="mini mt8">Live — grade, scenario, flags, % increase and the approval chain update as you type.</div></div></div>';
+  h+='</div><div><div id="live-panel" class="card live-stick" style="background:#fbfcfe">'+livePanel({offerType:{value:single?"single":"range"},offerMin:{value:sn("offerMin")},offerMax:{value:sn("offerMax")},assessed:{value:sn("assessed","B2")},contractType:{value:ctSel},location:{value:req.loc},lastGross:{value:sn("lastGross")},lastNet:{value:sn("lastNet")},lastGrossEst:{value:""},expectedGross:{value:sn("expectedGross")},esopOn:{value:esopOn?"yes":"no"},signOnOn:{value:signOnOn?"yes":"no"},challenges:{value:sv("challenges")}},cid)+'</div><div class="mini mt8">Live — grade, scenario, flags, % increase and the approval chain update as you type.</div></div></div>';
   h+='<div id="form-errors"></div>';
   h+='<div class="card"><div class="card-b"><div class="flex">'+
     '<button type="button" class="btn btn-primary" data-action="submit-offer" data-cand="'+cid+'"'+(draft?' data-draft="'+draft.id+'"':"")+'>'+ic("send")+' Submit for approval</button>'+
