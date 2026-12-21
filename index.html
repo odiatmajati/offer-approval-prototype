@@ -284,6 +284,8 @@ input[type=checkbox]{accent-color:var(--primary);width:15px;height:15px}
 .docsd summary{cursor:pointer;font-size:12.5px;display:flex;align-items:center;gap:8px;list-style:none}
 .docsd summary::-webkit-details-marker{display:none}
 .docsd[open] summary{border-bottom:1px solid var(--border);padding-bottom:8px;margin-bottom:8px}
+.docsd summary .chev{margin-left:auto;display:inline-flex;color:var(--muted);transition:transform .15s}
+.docsd[open] summary .chev{transform:rotate(90deg)}
 .sidecol{flex:.62;min-width:168px;max-width:200px}
 .maincol{flex:3;min-width:0}
 .cline{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px dashed #f0f1f3;font-size:12px}
@@ -1474,11 +1476,9 @@ function cvCard(c){
     '<b style="font-size:10px;display:block;margin-top:6px">EXPERIENCE</b><div>Senior '+esc(c.pos)+' — current company (2019 – 2026): end-to-end ownership of the assigned scope; coached juniors.</div><div style="margin-top:4px">'+esc(c.pos)+' — previous company (2017 – 2019): execution &amp; reporting.</div>'+
     '<b style="font-size:10px;display:block;margin-top:6px">EDUCATION</b><div>S1 — Universitas Indonesia (2017)</div></div></div></div>';
 }
-function docsCollapsed(v){
-  var d=v.docs||{}; var keys=Object.keys(d).filter(function(k){return k.indexOf("reason_")!==0;});
-  var miss=keys.filter(function(k){return d[k]==="missing";}).length;
-  var stat=miss?'<span class="badge b-amber">'+miss+' missing</span>':'<span class="badge b-green">complete</span>';
-  return '<details class="docsd"><summary>'+ic("file",13)+' <b>Documents ('+keys.length+')</b> <span class="mini">— klik untuk lihat daftar</span> '+stat+'</summary>'+docList(d,true,null,null,v.docsMeta)+'</details>';
+function docsCollapsed(v,offer){
+  var d=v.docs||{};
+  return '<details class="docsd"><summary>'+ic("file",13)+' <b>Documents</b><span class="chev">'+ic("chevright",14)+'</span></summary>'+docList(d,true,offer||null,null,v.docsMeta)+'</details>';
 }
 function versionCardHtml(o,ver,isCur,hideDup){
   var canMoney=canSeeSalary(o), req=REQS[o.reqId];
@@ -1521,7 +1521,7 @@ function versionCardHtml(o,ver,isCur,hideDup){
     '<dt>Reason for hire</dt><dd>'+esc(ver.biz.reason)+'</dd><dt>Workload</dt><dd>'+esc(ver.biz.workload)+'</dd>'+
     '<dt>Impact if vacant</dt><dd>'+esc(ver.biz.impact)+'</dd><dt>Automation check</dt><dd>'+esc(ver.biz.automation)+'</dd>'+
     (ver.biz.projects?'<dt>Upcoming projects</dt><dd>'+esc(ver.biz.projects)+'</dd>':"")+'</dl>';
-  if(!hideDup) h+='<div class="sep"></div><div class="mini mb8"><b>Documents '+prd("OA-07")+'</b></div>'+docList(ver.docs,true,o,null,ver.docsMeta);
+  if(!hideDup) h+='<div class="sep"></div>'+docsCollapsed(ver,o);
   h+='</div></div>';
   return h;
 }
