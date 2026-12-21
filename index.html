@@ -174,6 +174,18 @@ body.norefs .prdf{display:none}
 .doc-chip b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
 .doc-pick{cursor:pointer;white-space:nowrap;margin:0}
 .doc-rm{color:var(--muted);padding:4px 6px}
+.num-pct{display:flex;align-items:center;gap:8px}
+.num-pct .input{flex:1;min-width:0}
+.pct-chip{white-space:nowrap;min-width:58px;justify-content:center;font-variant-numeric:tabular-nums}
+.int-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px dashed #eef0f3}
+.int-row:last-of-type{border-bottom:none}
+.int-info{flex:1;min-width:0}
+.int-score-wrap{display:flex;align-items:center;gap:6px;flex:0 0 132px}
+.int-score-wrap .input{width:84px;text-align:right}
+.int-avg{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:10px 12px;background:#f8fafc;border:1px solid var(--border);border-radius:8px}
+.rat-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.rat-head .btn{white-space:nowrap}
+.textarea.rat{min-height:108px;font-size:14px;line-height:1.55;padding:10px 12px}
 .overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
 .modal{background:#fff;border-radius:14px;max-width:640px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.25);animation:pop .15s ease-out}
 .modal.wide{max-width:880px}
@@ -1359,14 +1371,73 @@ function kvFields(pairs){
   return pairs.filter(function(x){ return x[1]!=null&&String(x[1]).trim()!==""; })
     .map(function(x){ return '<div class="frowline"><span class="fl">'+esc(x[0])+'</span><span>'+esc(x[1])+'</span></div>'; }).join("");
 }
-function stageScores(c){
+function numFromNote(txt){
+  var m=String(txt||"").match(/(\d+(?:[.,]\d+)?)\s*(?:\/|of|out of)\s*10\b/i);
+  if(!m) return null;
+  var n=parseFloat(m[1].replace(",","."));
+  return (isFinite(n)&&n>=0&&n<=10)?Math.round(n*10)/10:null;
+}
+function interviewerScores(c){
   if(!c||!c.sc) return null;
+  var hist=c.hist||[];
+  function findNote(prefixes){
+    for(var i=0;i<hist.length;i++){
+      var st=String(hist[i][0]||"").toLowerCase();
+      for(var j=0;j<prefixes.length;j++){ if(st.indexOf(prefixes[j])===0) return {stage:hist[i][0],date:hist[i][1],note:hist[i][2]||""}; }
+    }
+    return null;
+  }
+  var hrH=findNote(["hr interview","hr "]);
+  var hmH=findNote(["hm interview","user interview 1","hm "]);
+  var pnH=findNote(["user interview 2","panel","fh interview"]);
+  var hrNote=hrH?hrH.note:"", hmNote=hmH?hmH.note:"", pnNote=pnH?pnH.note:"";
+  var hrP=numFromNote(hrNote), hmP=numFromNote(hmNote), pnP=numFromNote(pnNote);
+  var hrScore=hrP!=null?hrP:(c.sc.hrScore!=null?Math.round(Number(c.sc.hrScore)*10)/10:null);
+  var hmScore=hmP!=null?hmP:Math.round(((c.sc.tech+c.sc.comm)/2)*2*10)/10;
+  var pnScore=pnP!=null?pnP:Math.round(c.sc.culture*2*10)/10;
   var rows=[
-    {stage:"HR Interview",who:"",score:c.sc.hrScore},
-    {stage:"User Interview 1",who:PEOPLE.hm.name+" (HM)",score:Math.round(((c.sc.tech+c.sc.comm)/2)*2*10)/10},
-    {stage:"User Interview 2",who:PEOPLE.fh.name+" (panel)",score:Math.round(c.sc.culture*2*10)/10}];
-  var avg=rows.reduce(function(a,x){return a+(x.score||0);},0)/rows.length;
-  return {rows:rows,avg:Math.round(avg*100)/100};
+    {key:"hr",label:"HR Interview",who:PEOPLE.pp.name+" (People Partner)",date:hrH?hrH.date:"",note:hrNote,score:hrScore,fromNote:hrP!=null},
+    {key:"hm",label:"User Interview 1",who:PEOPLE.hm.name+" (HM)",date:hmH?hmH.date:"",note:hmNote,score:hmScore,fromNote:hmP!=null},
+    {key:"panel",label:"User Interview 2",who:PEOPLE.fh.name+" (Panel)",date:pnH?pnH.date:"",note:pnNote,score:pnScore,fromNote:pnP!=null}
+  ];
+  var vals=rows.map(function(r){return r.score;}).filter(function(x){return x!=null&&isFinite(x);});
+  var avg=vals.length?Math.round(vals.reduce(function(a,b){return a+b;},0)/vals.length*100)/100:null;
+  return {rows:rows,avg:avg};
+}
+function intAvg(scores){
+  var vals=Object.keys(scores||{}).map(function(k){return scores[k];}).filter(function(x){return typeof x==="number"&&isFinite(x);});
+  return vals.length?Math.round(vals.reduce(function(a,b){return a+b;},0)/vals.length*100)/100:null;
+}
+function stageScores(c){
+  var iv=interviewerScores(c);
+  if(!iv) return null;
+  return {rows:iv.rows.map(function(r){return {stage:r.label,who:r.who,score:r.score};}),avg:iv.avg};
+}
+function offerScores(o){
+  var c=o?CANDS[o.candidateId]:null, v=o?curVer(o):null;
+  var iv=interviewerScores(c); if(!iv) return null;
+  var saved=v&&v.intScores?v.intScores:null;
+  var rows=iv.rows.map(function(r){ var sc=(saved&&saved[r.key]!=null)?saved[r.key]:r.score; return {stage:r.label,who:r.who,score:sc}; });
+  var map={}; rows.forEach(function(r){ if(r.score!=null&&isFinite(r.score)) map[r.stage]=Number(r.score); });
+  return {rows:rows,avg:intAvg(map)};
+}
+function pctVsGross(val,base){
+  if(val==null||val===""||!isFinite(val)||!base) return {txt:"—",cls:"b-gray"};
+  var p=Math.round((val-base)/base*1000)/10;
+  return {txt:(p>0?"+":"")+p.toFixed(1)+"%",cls:p>0?"b-green":(p<0?"b-red":"b-gray")};
+}
+function updatePctBadges(f){
+  var lg=parseInt(f.lastGross&&f.lastGross.value,10)||null;
+  function set(id,val){ var el=document.getElementById(id); if(!el) return; var p=pctVsGross(val,lg); el.textContent=p.txt; el.className="badge pct-chip "+p.cls; }
+  set("pct-expected",parseInt(f.expectedGross&&f.expectedGross.value,10)||null);
+  set("pct-offerMin",parseInt(f.offerMin&&f.offerMin.value,10)||null);
+  set("pct-offerMax",parseInt(f.offerMax&&f.offerMax.value,10)||null);
+}
+function updateIntAvg(f){
+  var el=document.getElementById("int-avg"); if(!el) return;
+  var ins=(f&&f.querySelectorAll)?f.querySelectorAll(".int-score"):[]; var vals=[];
+  for(var i=0;i<ins.length;i++){ var raw=String(ins[i].value||"").trim(); if(raw==="") continue; var n=parseFloat(raw); if(isFinite(n)) vals.push(n); }
+  el.textContent=(vals.length?(Math.round(vals.reduce(function(a,b){return a+b;},0)/vals.length*100)/100):"—")+" / 10";
 }
 function cvCard(c){
   var req=c?REQS[c.reqId]:null;
@@ -1394,8 +1465,11 @@ function versionCardHtml(o,ver,isCur,hideDup){
   h+='<dl class="kv">'+
     '<dt>Contract type</dt><dd>'+esc(ver.contractType)+'</dd>'+
     (ver.candidateType?'<dt>Candidate type</dt><dd>'+esc(ver.candidateType)+'</dd>':"")+
+    (ver.maritalStatus?'<dt>Marital status</dt><dd>'+esc(ver.maritalStatus)+((ver.maritalStatus==="Married"||ver.maritalStatus==="Widow")&&ver.kids!=null?' <span class="mini">· '+ver.kids+' kid'+(ver.kids===1?"":"s")+'</span>':"")+'</dd>':"")+
     (hmV?"":'<dt>Assessed grade</dt><dd>'+ver.assessed+(ver.suggested&&canMoney&&!fre?' <span class="mini">(pay grade '+ver.suggested+')</span>':"")+'</dd>')+
+    (ver.intScores&&Object.keys(ver.intScores).length?'<dt>Interview scores</dt><dd>'+["hr","hm","panel"].filter(function(k){return ver.intScores[k]!=null;}).map(function(k){return ({hr:"HR",hm:"User 1",panel:"User 2"})[k]+" "+ver.intScores[k];}).join(" · ")+' <span class="mini">(avg '+intAvg(ver.intScores)+'/10)</span></dd>':"")+
     (hideDup?"":'<dt>Last salary</dt><dd>'+(ver.lastGross?money(o,ver.lastGross)+" (gross)":"")+(ver.lastGross&&ver.lastNet?" · ":"")+(ver.lastNet?money(o,ver.lastNet)+" (net)":"")+((ver.lastGrossEst&&canMoney)?' <span class="mini">(est. gross '+idr(ver.lastGrossEst)+')</span>':"")+'</dd>')+
+    (hideDup?"":(ver.expectedGross?'<dt>Expected salary (gross)</dt><dd>'+money(o,ver.expectedGross)+' <span class="mini">('+pctVsGross(ver.expectedGross,ver.lastGross).txt+' vs last gross)</span></dd>':""))+
     (hideDup?"":'<dt>Offer '+((ver.offerMax!=ver.offerMin)?'(range)':'')+'</dt><dd>'+money(o,ver.offerMin)+(ver.offerMax!=ver.offerMin?" – "+money(o,ver.offerMax):"")+'</dd>')+
     '<dt>Budget (requisition)</dt><dd>'+money(o,req.compMin)+' – '+money(o,req.compMax)+(canMoney?' <span class="mini">('+subGradeLabel(req)+')</span>':"") + ' '+prd("§7.3")+'</dd>'+
     (ver.final?'<dt>Final (verbal)</dt><dd>'+money(o,ver.final)+'</dd>':"")+
@@ -1437,7 +1511,7 @@ function pageOfferBody(o,embedded){
     h+='<div class="card mb16" style="border-color:#bcd4f7"><div class="card-h"><h3>'+ic(p.kind==="confirm"?"user":"check")+' '+(p.kind==="confirm"?"Confirmation needed":"Approval needed")+'</h3><span class="badge b-blue">your turn</span><span class="right mini">'+esc(PEOPLE[state.role].role)+'</span></div>'+
       '<div class="card-b">'+
       '<div class="flex mb8"><a href="#/candidate/'+o.candidateId+'"><b>'+esc(c.name)+'</b></a><span class="muted">·</span>'+esc(c.pos)+'<span class="badge b-outline">'+o.id+'</span></div>'+
-      (function(){ var sc=stageScores(c); return sc?'<div class="mini mb8"><b>Score:</b> '+sc.rows.map(function(r2){ return esc(r2.stage)+' '+r2.score+'/10'; }).join(' · ')+' — <b>avg '+sc.avg+'/10</b> '+prd("AP-01")+'</div>':""; })()+
+      (function(){ var sc=offerScores(o); return sc?'<div class="mini mb8"><b>Score:</b> '+sc.rows.map(function(r2){ return esc(r2.stage)+' '+r2.score+'/10'; }).join(' · ')+' — <b>avg '+sc.avg+'/10</b> '+prd("AP-01")+'</div>':""; })()+
       '<div class="sep" style="margin:10px 0"></div>'+
       '<div class="flex"><textarea class="textarea" id="approval-cmt" style="min-height:44px" placeholder="Comment (required for Request Changes / Reject)"></textarea></div>'+
       (p.kind==="confirm"?
@@ -1659,10 +1733,12 @@ function justifyVisibility(){
 }
 function livePanel(f,cid){
   var c=CANDS[cid], req=REQS[c.reqId];
-  var lo=parseInt(f.offerMin.value,10)||null, hi=parseInt(f.offerMax.value,10)||null;
+  var isSingle=!!(f.offerType&&f.offerType.value==="single");
+  var lo=parseInt(f.offerMin&&f.offerMin.value,10)||null, hi=isSingle?lo:(parseInt(f.offerMax&&f.offerMax.value,10)||null);
   var has=!!(lo||hi);
   var v={offerMin:lo||null,offerMax:hi||lo||null,assessed:f.assessed.value||null,contractType:f.contractType.value,location:f.location.value,
-    lastGross:parseInt(f.lastGross&&f.lastGross.value,10)||null,lastNet:parseInt(f.lastNet&&f.lastNet.value,10)||null,lastGrossEst:parseInt(f.lastGrossEst&&f.lastGrossEst.value,10)||null};
+    lastGross:parseInt(f.lastGross&&f.lastGross.value,10)||null,lastNet:parseInt(f.lastNet&&f.lastNet.value,10)||null,lastGrossEst:parseInt(f.lastGrossEst&&f.lastGrossEst.value,10)||null,
+    expectedGross:parseInt(f.expectedGross&&f.expectedGross.value,10)||null};
   var res=computeScenario(v,req);
   liveScenario=res.scenario;
   var h='';
@@ -1674,6 +1750,7 @@ function livePanel(f,cid){
     var flf=res.flags, chipsf=flagChips({flags:flf});
     if(chipsf) h+='<div class="flags">'+chipsf+'</div>';
     h+='<div class="mini mt8">% increase: '+increaseTxt(v)+'</div>';
+    if(v.expectedGross){ var pe=pctVsGross(v.expectedGross,v.lastGross); h+='<div class="mini mt8">Expected salary: '+idr(v.expectedGross)+' <span class="badge pct-chip '+pe.cls+'">'+pe.txt+'</span> <span class="mini muted">vs last salary gross · shown in the approval summary</span></div>'; }
     if(res.scenario==="comp_deviation") h+='<div class="alert warn mt8" style="margin-bottom:0">'+ic("alert")+'<div>Justification required — “the candidate asked for more” alone is not enough. '+prd("GS-06")+'</div></div>';
     if(flf.overSLA&&!f.challenges.value.trim()) h+='<div class="alert warn mt8" style="margin-bottom:0">'+ic("alert")+'<div>Position is over SLA — “Hiring challenges” is required. '+prd("VA-03")+'</div></div>';
     /* AE-05 (v0.4): TA can preview the approval chain before submitting */
@@ -1698,6 +1775,7 @@ function livePanel(f,cid){
   if(fl.overSLA&&!f.challenges.value.trim()) h+='<div class="alert warn mt8" style="margin-bottom:0">'+ic("alert")+'<div>Position is over SLA — “Hiring challenges” is required. '+prd("VA-03")+'</div></div>';
   if(res.scenario==="manual") h+='<div class="alert warn mt8" style="margin-bottom:0">'+ic("alert")+'<div>SS data not available — TA picks the scenario manually; approvers will see “scenario picked manually”. '+prd("GS-10")+'</div></div>';
   h+='<div class="mini mt8">% increase: '+increaseTxt(v)+'</div>';
+  if(v.expectedGross){ var pe=pctVsGross(v.expectedGross,v.lastGross); h+='<div class="mini mt8">Expected salary: '+idr(v.expectedGross)+' <span class="badge pct-chip '+pe.cls+'">'+pe.txt+'</span> <span class="mini muted">vs last salary gross · shown in the approval summary</span></div>'; }
   if(res.scenario!=="standard"&&res.scenario!=="manual") h+='<div class="mini mt8">Fill the justification fields below (they appear automatically for this scenario). '+prd("GS-06")+'</div>';
   /* AE-05 (v0.4): TA can preview the approval chain before submitting */
   var ch=chainFor({contractType:v.contractType,scenario:res.scenario==="manual"?"comp_deviation":res.scenario,assessed:v.assessed,esop:{on:!!(f.esopOn&&f.esopOn.value==="yes")},signOn:{on:!!(f.signOnOn&&f.signOnOn.value==="yes")}},{fn:req.fn});
@@ -1729,44 +1807,91 @@ function pageOfferNew(qs){
   var esopOn=vD&&vD.esop&&vD.esop.on, signOnOn=vD&&vD.signOn&&vD.signOn.on;
   h+='<form id="offer-form" data-live="1" data-cand="'+cid+'"'+(draft?' data-draft="'+draft.id+'"':"")+'>';
   h+='<div class="grid2-1"><div>';
+  var candNameVal=(vD&&vD.candName)?vD.candName:c.name;
+  var selHirId=draft?draft.hir:c.hir;
+  var selHirObj=req.hiringIds.filter(function(x){return x.id===selHirId;})[0]||req.hiringIds.filter(function(x){return x.status==="Open";})[0]||req.hiringIds[0]||{};
+  var posVal=selHirObj.roleTitle||req.title;
+  var maritalVal=(vD&&vD.maritalStatus)?vD.maritalStatus:"Single";
+  var kidsShow=(maritalVal==="Married"||maritalVal==="Widow");
+  var kidsVal=(vD&&vD.kids!=null)?vD.kids:"";
   h+='<fieldset><legend>A · Candidate &amp; Position</legend><div class="frow3">'+
-    field("Hiring ID "+prd("OA-01"),'<select class="select" name="hir">'+req.hiringIds.filter(function(x){return x.status==="Open"||(draft&&x.id===draft.hir);}).map(function(x){ return '<option value="'+x.id+'"'+(x.id===(draft?draft.hir:c.hir)?" selected":"")+'>'+x.id+' ('+x.status+')</option>'; }).join("")+'</select>')+
+    field("Hiring ID "+prd("OA-01"),'<select class="select" name="hir" id="f-hir">'+req.hiringIds.filter(function(x){return x.status==="Open"||(draft&&x.id===draft.hir);}).map(function(x){ return '<option data-title="'+esc(x.roleTitle||req.title)+'" data-req="'+esc(req.id)+'" data-fn="'+esc(req.fn||"")+'" value="'+x.id+'"'+(x.id===selHirId?" selected":"")+'>'+x.id+' ('+x.status+')</option>'; }).join("")+'</select>')+
     field("Contract type",'<select class="select" name="contractType">'+CONTRACT_TYPES.map(function(t){return '<option'+(t===ctSel?" selected":"")+'>'+t+'</option>';}).join("")+'</select>')+
     field("Work location",'<input class="input" name="location" value="'+esc(req.loc)+'" readonly>')+'</div>'+
     '<div class="frow3">'+
+    field("Candidate name *",'<input class="input" name="candName" value="'+esc(candNameVal)+'"><div class="hint">Editable — saving/submitting updates the candidate profile.</div>')+
+    field("Position (from Hiring ID)",'<input class="input" id="f-position" value="'+esc(posVal)+'" readonly>')+
+    field("Requisition",'<input class="input" id="f-requisition" value="'+esc(req.id)+'" readonly>')+'</div>'+
+    '<div class="frow3">'+
+    field("Function (autofill)",'<input class="input" id="f-function" value="'+esc(req.fn||req.division||"")+'" readonly>')+
     field("Candidate type * "+prd("OA-11"),'<select class="select" name="candidateType">'+["New hire","Rehire","Freelance conversion","Intern conversion","Mitra conversion"].map(function(t){return '<option'+(t===sn("candidateType","New hire")?" selected":"")+'>'+t+'</option>';}).join("")+'</select>')+
-    field("Grade / budget (requisition)",'<input class="input" value="'+req.grade+' · '+jt(req.compMin)+' – '+jt(req.compMax)+' ('+subGradeLabel(req)+')" readonly title="'+idr(req.compMin)+' – '+idr(req.compMax)+'">')+
-    field("Direct manager",'<input class="input" value="Gilang Ramadhan (HM)" readonly>')+'</div>'+
+    field("Marital status",'<select class="select" name="maritalStatus" id="f-marital">'+["Single","Married","Widow"].map(function(t){return '<option'+(t===maritalVal?" selected":"")+'>'+t+'</option>';}).join("")+'</select>')+'</div>'+
     '<div class="frow3">'+
+    '<div class="field" id="fld-kids" style="'+(kidsShow?"":"display:none")+'"><span class="label">Number of kids *</span><input class="input" name="kids" type="number" min="0" step="1" value="'+esc(kidsVal)+'" placeholder="e.g. 1"><div class="hint">Required when marital status is Married or Widow.</div></div>'+
+    field("Target join date *",'<input class="input" name="targetJoin" type="date" value="'+sn("targetJoin","2027-01-04")+'">')+
+    field("Grade / budget (requisition)",'<input class="input" value="'+req.grade+' · '+jt(req.compMin)+' – '+jt(req.compMax)+' ('+subGradeLabel(req)+')" readonly title="'+idr(req.compMin)+' – '+idr(req.compMax)+'">')+'</div>'+
+    '<div class="frow3">'+
+    field("Direct manager",'<input class="input" value="Gilang Ramadhan (HM)" readonly>')+
     field("Employment type",'<input class="input" value="'+esc(req.empType)+' · '+esc(req.hcType)+'" readonly>')+
-    '<div></div><div></div></div></fieldset>';
-  h+='<fieldset><legend>B · Scorecards</legend><div class="frow3">'+
-    [["Technical",c.sc?c.sc.tech:null],["Communication",c.sc?c.sc.comm:null],["Culture Fit",c.sc?c.sc.culture:null]].map(function(s){
-      return '<div><span class="label">'+s[0]+'</span><span class="stars">'+(s[1]?stars(s[1]):"—")+'</span></div>'; }).join("")+'</div>'+
-    '<div class="frow mt8"><div>'+field("HR interview score (0–10) — typed by TA "+prd("OA-03"),'<input class="input" name="hrScore" type="number" step="0.1" min="0" max="10" value="'+(c.sc?c.sc.hrScore:(vD&&vD.hrScore||""))+'">')+'</div><div>'+field("Overall",' <span class="stars">'+(c.sc?stars(c.sc.overall):"—")+'</span><div class="hint">Overall '+ (c.sc?c.sc.overall:"—")+' / 5 from stage scorecards</div>')+'</div></div></fieldset>';
+    '<div></div></div></fieldset>';
+  /* B · Scorecards: one row per interviewer (score from the interview notes/summary on a 1–10 scale,
+     fallback from the 1–5 scorecard ×2) + editable score inputs + live average. */
+  var iv=interviewerScores(c);
+  var savedIntScores=vD&&vD.intScores?vD.intScores:null;
+  h+='<fieldset><legend>B · Scorecards '+prd("OA-03")+'</legend>';
+  if(iv){
+    var ivVals=[];
+    h+=iv.rows.map(function(r){
+      var sc=(savedIntScores&&savedIntScores[r.key]!=null)?savedIntScores[r.key]:r.score;
+      if(sc!=null&&isFinite(sc)) ivVals.push(Number(sc));
+      return '<div class="int-row">'+
+        '<div class="int-info"><div class="flex" style="gap:8px;flex-wrap:wrap"><b>'+esc(r.label)+'</b><span class="mini muted">'+esc(r.who)+(r.date?' · '+fmtD(r.date):"")+'</span>'+(r.fromNote?'<span class="badge b-green" style="font-size:9px">from notes</span>':'<span class="badge b-gray" style="font-size:9px">from scorecard</span>')+'</div>'+
+        '<div class="mini muted" style="margin-top:3px">'+(r.note?'“'+esc(r.note)+'”':"No interview note on record")+'</div></div>'+
+        '<div class="int-score-wrap"><input class="input int-score" type="number" step="0.1" min="0" max="10" data-int="'+r.key+'"'+(r.key==="hr"?' name="hrScore"':"")+' value="'+(sc!=null?sc:"")+'" placeholder="0–10"><span class="mini muted">/ 10</span></div>'+
+      '</div>';
+    }).join("");
+    var ivAvg=ivVals.length?Math.round(ivVals.reduce(function(a,b){return a+b;},0)/ivVals.length*100)/100:null;
+    h+='<div class="int-avg"><span><b>Average score</b> <span class="mini muted">— from the interviewers above (1–10)</span></span><span class="badge b-blue" id="int-avg">'+(ivAvg!=null?ivAvg:"—")+' / 10</span></div>'+
+      '<div class="mini muted mt8">Scores are read from the interview notes/summary where a 1–10 number exists; otherwise derived from the scorecard (1–5 × 2). Editable while the scorecard data is being migrated.</div>'+
+      '<div class="mini muted mt8">Scorecard reference: Technical '+stars(c.sc.tech)+' '+c.sc.tech+'/5 · Communication '+stars(c.sc.comm)+' '+c.sc.comm+'/5 · Culture Fit '+stars(c.sc.culture)+' '+c.sc.culture+'/5 · Overall '+c.sc.overall+'/5</div>';
+  } else {
+    h+='<div class="empty">No scorecards yet for this candidate — interview scores cannot be prefilled.</div>';
+  }
+  h+='</fieldset>';
+  /* C · Proposed offer: offer type -> last salary gross/net -> expected salary gross (+%) -> offer plan (min/max, +%) -> assessed grade -> ESOP (+amount) -> sign-in bonus (+amount) -> remarks */
+  var lgInit=parseInt(sn("lastGross"),10)||null;
+  var expInit=parseInt(sn("expectedGross"),10)||null;
+  var minInit=parseInt(sn("offerMin"),10)||null;
+  var maxInit=parseInt(sn("offerMax"),10)||null;
+  var freCt=FREELANCE_FAMILY.indexOf(ctSel)>=0;
+  var pctE=pctVsGross(expInit,lgInit), pctMin=pctVsGross(minInit,lgInit), pctMax=pctVsGross(maxInit,lgInit);
   h+='<fieldset><legend>C · Proposed offer</legend><div class="frow3">'+
-    field("Last salary — gross (optional) "+prd("OA-04"),'<input class="input" name="lastGross" type="number" value="'+sn("lastGross")+'" placeholder="e.g. 7800000">')+
-    field("Last salary — net (optional) "+prd("OA-04"),'<input class="input" name="lastNet" type="number" value="'+sn("lastNet")+'" placeholder="e.g. 7000000"><div class="hint">At least one of gross / net is required; both are allowed.</div>')+
-    field("Offer type",'<select class="select" name="offerType"><option value="range"'+(!single?" selected":"")+'">Range</option><option value="single"'+(single?" selected":"")+'>Single number</option></select>')+
-    field("ESOP?",'<select class="select" name="esopOn"'+(FREELANCE_FAMILY.indexOf(ctSel)>=0?" disabled":"")+'><option value="no"'+(!esopOn?" selected":"")+'>No</option><option value="yes"'+(esopOn?" selected":"")+'>Yes</option></select>')+'</div>'+
+    field("Offer type",'<select class="select" name="offerType" id="f-offerType"><option value="range"'+(!single?" selected":"")+'>Range</option><option value="single"'+(single?" selected":"")+'>Single number</option></select><div class="hint">Single number: one Offer plan field. Range: Offer plan min + max.</div>')+
+    field("Last salary — gross (optional) "+prd("OA-04"),'<input class="input" name="lastGross" type="number" value="'+sn("lastGross")+'" placeholder="e.g. 7800000"><div class="hint">At least one of gross / net is required; both are allowed. % uses last salary gross.</div>')+
+    field("Last salary — net (optional) "+prd("OA-04"),'<input class="input" name="lastNet" type="number" value="'+sn("lastNet")+'" placeholder="e.g. 7000000">')+'</div>'+
     '<div class="frow3">'+
-    field("Offer min "+prd("GS-02"),'<input class="input" name="offerMin" type="number" value="'+sn("offerMin")+'" placeholder="e.g. 8900000">')+
-    field("Offer max",'<input class="input" name="offerMax" type="number" value="'+sn("offerMax")+'" placeholder="e.g. 9300000" data-fmax="1">')+
-    field("ESOP amount (IDR)",'<input class="input" name="esopAmount" type="number" placeholder="e.g. 200000000" value="'+(esopOn?sn2amt(vD.esop):"")+'">')+'</div>'+
+    '<div class="field"><span class="label">Expected salary — gross (optional)</span><div class="num-pct"><input class="input" name="expectedGross" type="number" value="'+sn("expectedGross")+'" placeholder="e.g. 9000000"><span class="badge pct-chip '+pctE.cls+'" id="pct-expected" title="vs last salary gross">'+pctE.txt+'</span></div><div class="hint">Candidate expectation — shown to approvers in the offer summary. % is automatic vs last salary gross.</div></div>'+
+    '<div class="field" id="fld-offerMin"><span class="label">Offer plan <span id="lbl-offerMinTxt">'+(single?"(single number)":"min")+'</span> '+prd("GS-02")+'</span><div class="num-pct"><input class="input" name="offerMin" type="number" value="'+sn("offerMin")+'" placeholder="e.g. 8900000"><span class="badge pct-chip '+pctMin.cls+'" id="pct-offerMin" title="vs last salary gross">'+pctMin.txt+'</span></div></div>'+
+    '<div class="field" id="fld-offerMax" style="'+(single?"display:none":"")+'"><span class="label">Offer plan max</span><div class="num-pct"><input class="input" name="offerMax" type="number" value="'+sn("offerMax")+'" placeholder="e.g. 9300000" data-fmax="1"><span class="badge pct-chip '+pctMax.cls+'" id="pct-offerMax" title="vs last salary gross">'+pctMax.txt+'</span></div></div>'+
+    '</div>'+
     '<div class="frow3">'+
-    field("Sign-on bonus?",'<select class="select" name="signOnOn"'+(FREELANCE_FAMILY.indexOf(ctSel)>=0?" disabled":"")+'><option value="no"'+(!signOnOn?" selected":"")+'>No</option><option value="yes"'+(signOnOn?" selected":"")+'>Yes</option></select>')+
-    field("Sign-on amount (IDR)",'<input class="input" name="signOnAmount" type="number" placeholder="e.g. 15000000" value="'+(signOnOn?sn2amt(vD.signOn):"")+'">')+
-    field("Target join date",'<input class="input" name="targetJoin" type="date" value="'+sn("targetJoin","2027-01-04")+'">')+'</div>'+
-    '<div class="frow">'+
     field("Assessed grade (= grade recommendation) "+prd("GS-04","OA-05"),'<select class="select" name="assessed"><option value="">Select…</option>'+GRADES.map(function(g){return '<option value="'+g+'"'+(g===sn("assessed","B2")?" selected":"")+'>'+g+'</option>';}).join("")+'</select><div class="hint">One input for both — the assessed grade is also the grade recommendation (OA-05).</div>')+
-    field("Estimated gross (optional) "+prd("OA-04"),'<input class="input" name="lastGrossEst" type="number" value="'+sn("lastGrossEst")+'" placeholder="only if net is filled"><div class="hint">% increase is gross to gross; “not available (net only)” until an estimated gross is added.</div>')+'</div>'+
-    '<div class="frow"><div></div>'+field("Remarks",'<input class="input" name="remarks" placeholder="optional" value="'+sv("remarks")+'">')+'</div>'+
-    '</div></fieldset>';
+    field("ESOP?",'<select class="select" name="esopOn"'+(freCt?" disabled":"")+'><option value="no"'+(!esopOn?" selected":"")+'>No</option><option value="yes"'+(esopOn?" selected":"")+'>Yes</option></select>')+
+    '<div class="field" id="fld-esopAmount" style="'+(esopOn&&!freCt?"":"display:none")+'"><span class="label">ESOP amount (IDR)</span><input class="input" name="esopAmount" type="number" placeholder="e.g. 200000000" value="'+(esopOn?sn2amt(vD.esop):"")+'"></div>'+
+    '</div>'+
+    '<div class="frow3">'+
+    field("Sign-in bonus?",'<select class="select" name="signOnOn"'+(freCt?" disabled":"")+'><option value="no"'+(!signOnOn?" selected":"")+'>No</option><option value="yes"'+(signOnOn?" selected":"")+'>Yes</option></select>')+
+    '<div class="field" id="fld-signOnAmount" style="'+(signOnOn&&!freCt?"":"display:none")+'"><span class="label">Sign-in bonus amount (IDR)</span><input class="input" name="signOnAmount" type="number" placeholder="e.g. 15000000" value="'+(signOnOn?sn2amt(vD.signOn):"")+'"></div>'+
+    '<div></div></div>'+
+    field("Remarks",'<input class="input" name="remarks" placeholder="optional" value="'+sv("remarks")+'">')+
+    '</fieldset>';
   h+='<fieldset><legend>D · Rationale to Offer '+prd("OA-05")+'</legend>'+
-    '<div class="flex right mb8" style="justify-content:flex-end"><button type="button" class="btn btn-outline btn-sm" data-action="ai-draft" data-cand="'+cid+'">'+ic("trend")+' ✨ Draft summary with AI (simulated)</button><span class="mini">TA must review before submitting. '+prd("OA-10")+'</span></div>'+
-    field("Hiring challenges (required if over SLA) "+prd("VA-03"),'<textarea class="textarea" name="challenges" placeholder="e.g. Two prior candidates declined on compensation; thin senior pool">'+sv("challenges")+'</textarea>')+
-    '<div class="frow">'+field("Why revisit",' <textarea class="textarea" name="revisit" placeholder="If this requisition was revisited">'+sv("revisit")+'</textarea>')+'</div>'+
-    '<div class="frow">'+field("Hiring rationale *",'<textarea class="textarea" name="core" placeholder="Why this candidate, in one short paragraph">'+sv("core")+'</textarea>')+'<div></div></div></fieldset>';
+    '<div class="rat-head"><span class="mini muted">Use the AI draft as a starting point, then write the final rationale in your own words. '+prd("OA-10")+'</span>'+
+    '<button type="button" class="btn btn-outline" data-action="ai-draft" data-cand="'+cid+'">'+ic("trend")+' ✨ Draft summary with AI (simulated)</button></div>'+
+    field("Hiring rationale *",'<textarea class="textarea rat" name="core" placeholder="Why this candidate, in one short paragraph">'+sv("core")+'</textarea>')+
+    field("Hiring challenges (required if over SLA) "+prd("VA-03"),'<textarea class="textarea rat" name="challenges" placeholder="e.g. Two prior candidates declined on compensation; thin senior pool">'+sv("challenges")+'</textarea>')+
+    field("Why revisit",'<textarea class="textarea rat" name="revisit" placeholder="If this requisition was revisited">'+sv("revisit")+'</textarea>')+
+    '</fieldset>';
   h+='<fieldset><legend>E · Business justification '+prd("OA-06")+'</legend><div class="frow">'+
     field("Reason for hire *",'<input class="input" name="reason" placeholder="e.g. Backfill — previous supervisor promoted" value="'+sv2(vD,"biz","reason")+'">')+
     field("Workload *",'<input class="input" name="workload" placeholder="e.g. Territory covers 38 stores; 2 TSEs at 120%" value="'+sv2(vD,"biz","workload")+'">')+'</div>'+
@@ -2351,9 +2476,15 @@ function submitOffer(cid,asDraft,draftId){
   if(draft&&(draft.status!=="Draft"||!taOwns(draft))) draft=null;
   var lo=parseInt(f.offerMin.value,10)||null, hi=parseInt(f.offerMax.value,10)||null;
   var type=f.offerType.value;
-  if(type==="single"&&lo){ hi=lo; }
+  if(type==="single"){ hi=lo; }
+  var mStat=(f.maritalStatus&&f.maritalStatus.value)||"Single"; if(["Single","Married","Widow"].indexOf(mStat)<0) mStat="Single";
+  var kidsReq=(mStat==="Married"||mStat==="Widow");
+  var kidsRaw=(f.kids&&f.kids.value!=null)?String(f.kids.value).trim():"";
+  var kidsNum=kidsRaw===""?null:parseInt(kidsRaw,10);
+  var newName=(f.candName&&String(f.candName.value||"").trim())||c.name;
   var v={
     no:1,id:"NEW-V1",contractType:f.contractType.value,assessed:f.assessed.value||null,candidateType:f.candidateType?f.candidateType.value:"",refcheckPassed:!!(f.refcheckPassed&&f.refcheckPassed.checked),
+    candName:newName,maritalStatus:mStat,kids:kidsReq?kidsNum:null,expectedGross:parseInt(f.expectedGross&&f.expectedGross.value,10)||null,
     lastGross:parseInt(f.lastGross.value,10)||null,lastNet:parseInt(f.lastNet&&f.lastNet.value,10)||null,lastGrossEst:parseInt(f.lastGrossEst&&f.lastGrossEst.value,10)||null,
     offerMin:lo,offerMax:hi,final:null,
     esop:(FREELANCE_FAMILY.indexOf(f.contractType.value)>=0)?null:(f.esopOn.value==="yes"?{on:true,amount:parseInt(f.esopAmount.value,10)||0,note:"4-year vesting"}:null),
@@ -2370,6 +2501,8 @@ function submitOffer(cid,asDraft,draftId){
     if(file||existing){ v.docs[key]="ok"; if(meta&&meta.name){ v.docsMeta=v.docsMeta||{}; v.docsMeta[key]=meta; } }
     else if(reason&&req){ v.docs[key]="ok-reason"; v.docs["reason_"+key]=reason; }
     else { v.docs[key]=req?"missing":"na"; } });
+  v.intScores={};
+  $$(".int-score").forEach(function(inp){ var k=inp.dataset.int; var raw=String(inp.value||"").trim(); if(raw==="") return; var n=parseFloat(raw); v.intScores[k]=isFinite(n)?Math.round(n*10)/10:null; });
   var errs=[], warns=[];
   if(!asDraft){
     /* OA-01 (v0.4): one offer per Hiring ID — reserved at submit; new versions on the same offer are never blocked. */
@@ -2385,6 +2518,8 @@ function submitOffer(cid,asDraft,draftId){
     var freSub=FREELANCE_FAMILY.indexOf(v.contractType)>=0;
     if(!freSub&&!v.refcheckPassed) errs.push("Confirm that the reference check PASSED before submitting (OA-07) — a failed reference check means no offer is submitted.");
     if(!v.targetJoin) errs.push("Target join date is required.");
+    if(kidsReq&&(kidsNum==null||isNaN(kidsNum)||kidsNum<0)) errs.push("Number of kids is required when marital status is Married or Widow.");
+    $$(".int-score").forEach(function(inp){ var raw=String(inp.value||"").trim(); var k=inp.dataset.int; if(raw===""){ errs.push("Interviewer score is required (0–10): "+k+"."); return; } var n=parseFloat(raw); if(!isFinite(n)||n<0||n>10) errs.push("Interviewer score must be between 0 and 10: "+k+"."); });
     if(!v.rationale.core) errs.push("Hiring rationale is required (playbook 11.8).");
     if(!v.biz.reason) errs.push("Reason for hire is required (playbook 11.9).");
     if(!v.biz.workload) errs.push("Workload is required.");
@@ -2418,10 +2553,11 @@ function submitOffer(cid,asDraft,draftId){
   if(errs.length){ errBox.innerHTML='<div class="alert err mb16">'+ic("alert")+'<div><b>Fix before submitting:</b><ul style="margin:4px 0 0 18px">'+errs.map(function(e){return "<li>"+esc(e)+"</li>";}).join("")+'</ul></div></div>';
     return false;
   } else errBox.innerHTML="";
+  if(newName&&newName!==c.name){ var oldNm=c.name; c.name=newName; (req.hiringIds||[]).forEach(function(h){ if(h.candidate===oldNm) h.candidate=newName; }); }
   if(draft){
     /* Update the draft in place: same offer id, same version id (item 1). */
     var v0=curVer(draft);
-    ["contractType","assessed","candidateType","refcheckPassed","lastGross","lastNet","lastGrossEst","offerMin","offerMax","esop","signOn","targetJoin","location","remarks","rationale","biz","docs","docsMeta","flags","suggested","scenario","justification","manualScenario","extraFn"].forEach(function(k){ v0[k]=v[k]; });
+    ["contractType","assessed","candidateType","refcheckPassed","candName","maritalStatus","kids","expectedGross","intScores","lastGross","lastNet","lastGrossEst","offerMin","offerMax","esop","signOn","targetJoin","location","remarks","rationale","biz","docs","docsMeta","flags","suggested","scenario","justification","manualScenario","extraFn"].forEach(function(k){ v0[k]=v[k]; });
     draft.hir=f.hir.value; /* the TA may switch the Hiring ID while editing the draft */
     v0.updatedAt=nowISO(); draft.updatedAt=nowISO();
     if(!asDraft){
@@ -3474,31 +3610,46 @@ document.addEventListener("input",function(e){
   if(el.dataset.input==="filter-q"){ listFilter.q=el.value;
     var tb=$("#content .table"); refresh(); var nq=$("#content [data-input=filter-q]"); if(nq){ nq.focus(); nq.setSelectionRange(nq.value.length,nq.value.length); } return; }
 });
+function offerFormLive(f){
+  var type=f.offerType?f.offerType.value:"range";
+  var showSingle=type==="single";
+  var fldMax=document.getElementById("fld-offerMax"); if(fldMax) fldMax.style.display=showSingle?"none":"";
+  var lblMin=document.getElementById("lbl-offerMinTxt"); if(lblMin) lblMin.textContent=showSingle?"(single number)":"min";
+  if(showSingle&&f.offerMin&&!f.offerMin.value&&f.offerMax&&f.offerMax.value) f.offerMin.value=f.offerMax.value;
+  /* item 4.2: ESOP / sign-on never applies to Freelance/Intern — disable the inputs live. */
+  var isFre=FREELANCE_FAMILY.indexOf(f.contractType.value)>=0;
+  ["esopOn","esopAmount","signOnOn","signOnAmount"].forEach(function(n){ if(f[n]) f[n].disabled=isFre; });
+  var esopAmt=document.getElementById("fld-esopAmount"); if(esopAmt) esopAmt.style.display=(!isFre&&f.esopOn&&f.esopOn.value==="yes")?"":"none";
+  var signAmt=document.getElementById("fld-signOnAmount"); if(signAmt) signAmt.style.display=(!isFre&&f.signOnOn&&f.signOnOn.value==="yes")?"":"none";
+  var kidsFld=document.getElementById("fld-kids"); if(kidsFld&&f.maritalStatus) kidsFld.style.display=(f.maritalStatus.value==="Married"||f.maritalStatus.value==="Widow")?"":"none";
+  var hs=f.hir;
+  if(hs&&hs.options&&hs.options[hs.selectedIndex]){ var oo=hs.options[hs.selectedIndex];
+    var fp=document.getElementById("f-position"); if(fp&&oo.getAttribute("data-title")!=null) fp.value=oo.getAttribute("data-title");
+    var fr=document.getElementById("f-requisition"); if(fr&&oo.getAttribute("data-req")) fr.value=oo.getAttribute("data-req");
+    var ff=document.getElementById("f-function"); if(ff&&oo.getAttribute("data-fn")!=null) ff.value=oo.getAttribute("data-fn");
+  }
+  updatePctBadges(f);
+  updateIntAvg(f);
+  /* freelance & intern: reference check is NOT required — toggle the required badge + confirmation live */
+  var refRow=f.querySelector('.doc[data-doc="refcheck"]');
+  if(refRow){
+    var bReq=refRow.querySelector(".ref-req"); if(bReq) bReq.style.display=isFre?"none":"";
+    var bFre=refRow.querySelector(".ref-fre"); if(bFre) bFre.style.display=isFre?"":"none";
+    var pass=refRow.querySelector(".ref-pass"); if(pass) pass.style.display=isFre?"none":"inline-flex";
+    refRow.dataset.required=isFre?"0":"1";
+    docRowSync(refRow);
+  }
+  var panel=$("#live-panel");
+  if(panel) panel.innerHTML=livePanel(f,f.dataset.cand);
+  justifyVisibility();
+}
 document.addEventListener("input",function(e){
   var f=e.target.closest("form[data-live]"); if(!f) return;
-  if(f.id==="offer-form"){
-    var type=f.offerType.value;
-    var showSingle=type==="single";
-    f.offerMin.closest(".field").style.display=showSingle?"none":"";
-    if(showSingle&&!f.offerSingle){ }
-    /* item 4.2: ESOP / sign-on never applies to Freelance/Intern — disable the inputs live. */
-    var isFre=FREELANCE_FAMILY.indexOf(f.contractType.value)>=0;
-    ["esopOn","esopAmount","signOnOn","signOnAmount"].forEach(function(n){ if(f[n]) f[n].disabled=isFre; });
-    /* freelance & intern: reference check is NOT required — toggle the required badge + confirmation live */
-    var refRow=f.querySelector('.doc[data-doc="refcheck"]');
-    if(refRow){
-      var bReq=refRow.querySelector(".ref-req"); if(bReq) bReq.style.display=isFre?"none":"";
-      var bFre=refRow.querySelector(".ref-fre"); if(bFre) bFre.style.display=isFre?"":"none";
-      var pass=refRow.querySelector(".ref-pass"); if(pass) pass.style.display=isFre?"none":"inline-flex";
-      refRow.dataset.required=isFre?"0":"1";
-      docRowSync(refRow);
-    }
-    var panel=$("#live-panel");
-    if(panel) panel.innerHTML=livePanel(f,f.dataset.cand);
-    justifyVisibility();
-  }
+  if(f.id==="offer-form") offerFormLive(f);
 });
 document.addEventListener("change",function(e){
+  var of=(e.target&&e.target.closest)?e.target.closest("form#offer-form"):null;
+  if(of) offerFormLive(of);
   var inp=e.target; if(!inp||!inp.classList||!inp.classList.contains("doc-file")) return;
   var key=inp.dataset.doc, row=inp.closest?inp.closest(".doc"):null, file=inp.files&&inp.files[0];
   if(!file||!row) return;
