@@ -1,0 +1,9 @@
+.DS_Store
+.playwright-mcp/
+_backup/
+*.docx
+prd.txt
+changelog.html
+offer-approval.html
+approver-summary-v8.html
+salary-summary-format.png
