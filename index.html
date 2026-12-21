@@ -1427,12 +1427,37 @@ function pctVsGross(val,base){
   var p=Math.round((val-base)/base*1000)/10;
   return {txt:(p>0?"+":"")+p.toFixed(1)+"%",cls:p>0?"b-green":(p<0?"b-red":"b-gray")};
 }
+function digitsOf(v){ return String(v==null?"":v).replace(/[^\d]/g,""); }
+function fmtMoneyInput(v){
+  var d=digitsOf(v);
+  if(d==="") return "";
+  d=d.replace(/^0+(?=\d)/,"");
+  return d.replace(/\B(?=(\d{3})+(?!\d))/g,".");
+}
+function parseMoney(v){
+  var d=digitsOf(v);
+  return d===""?null:parseInt(d,10);
+}
+function formatMoneyField(inp){
+  if(!inp) return;
+  var raw=String(inp.value==null?"":inp.value), pos=null;
+  try{ pos=inp.selectionStart; }catch(e){}
+  var digitsBefore=pos!=null?digitsOf(raw.slice(0,pos)).length:null;
+  var formatted=fmtMoneyInput(raw);
+  if(formatted===raw) return;
+  inp.value=formatted;
+  if(pos!=null&&digitsBefore!=null&&document.activeElement===inp){
+    var d=0,i=0;
+    for(;i<formatted.length&&d<digitsBefore;i++){ if(formatted.charCodeAt(i)>=48&&formatted.charCodeAt(i)<=57) d++; }
+    try{ inp.setSelectionRange(i,i); }catch(e){}
+  }
+}
 function updatePctBadges(f){
-  var lg=parseInt(f.lastGross&&f.lastGross.value,10)||null;
+  var lg=parseMoney(f.lastGross&&f.lastGross.value);
   function set(id,val){ var el=document.getElementById(id); if(!el) return; var p=pctVsGross(val,lg); el.textContent=p.txt; el.className="badge pct-chip "+p.cls; }
-  set("pct-expected",parseInt(f.expectedGross&&f.expectedGross.value,10)||null);
-  set("pct-offerMin",parseInt(f.offerMin&&f.offerMin.value,10)||null);
-  set("pct-offerMax",parseInt(f.offerMax&&f.offerMax.value,10)||null);
+  set("pct-expected",parseMoney(f.expectedGross&&f.expectedGross.value));
+  set("pct-offerMin",parseMoney(f.offerMin&&f.offerMin.value));
+  set("pct-offerMax",parseMoney(f.offerMax&&f.offerMax.value));
 }
 function updateIntAvg(f){
   var el=document.getElementById("int-avg"); if(!el) return;
@@ -1735,11 +1760,11 @@ function justifyVisibility(){
 function livePanel(f,cid){
   var c=CANDS[cid], req=REQS[c.reqId];
   var isSingle=!!(f.offerType&&f.offerType.value==="single");
-  var lo=parseInt(f.offerMin&&f.offerMin.value,10)||null, hi=isSingle?lo:(parseInt(f.offerMax&&f.offerMax.value,10)||null);
+  var lo=parseMoney(f.offerMin&&f.offerMin.value), hi=isSingle?lo:parseMoney(f.offerMax&&f.offerMax.value);
   var has=!!(lo||hi);
   var v={offerMin:lo||null,offerMax:hi||lo||null,assessed:f.assessed.value||null,contractType:f.contractType.value,location:f.location.value,
-    lastGross:parseInt(f.lastGross&&f.lastGross.value,10)||null,lastNet:parseInt(f.lastNet&&f.lastNet.value,10)||null,lastGrossEst:parseInt(f.lastGrossEst&&f.lastGrossEst.value,10)||null,
-    expectedGross:parseInt(f.expectedGross&&f.expectedGross.value,10)||null};
+    lastGross:parseMoney(f.lastGross&&f.lastGross.value),lastNet:parseMoney(f.lastNet&&f.lastNet.value),lastGrossEst:parseMoney(f.lastGrossEst&&f.lastGrossEst.value),
+    expectedGross:parseMoney(f.expectedGross&&f.expectedGross.value)};
   var res=computeScenario(v,req);
   liveScenario=res.scenario;
   var h='';
@@ -1864,29 +1889,29 @@ function pageOfferNew(qs){
   }
   h+='</fieldset>';
   /* C · Proposed offer: offer type -> last salary gross/net -> expected salary gross (+%) -> offer plan (min/max, +%) -> assessed grade -> ESOP (+amount) -> sign-in bonus (+amount) -> remarks */
-  var lgInit=parseInt(sn("lastGross"),10)||null;
-  var expInit=parseInt(sn("expectedGross"),10)||null;
-  var minInit=parseInt(sn("offerMin"),10)||null;
-  var maxInit=parseInt(sn("offerMax"),10)||null;
+  var lgInit=parseMoney(sn("lastGross"));
+  var expInit=parseMoney(sn("expectedGross"));
+  var minInit=parseMoney(sn("offerMin"));
+  var maxInit=parseMoney(sn("offerMax"));
   var freCt=FREELANCE_FAMILY.indexOf(ctSel)>=0;
   var pctE=pctVsGross(expInit,lgInit), pctMin=pctVsGross(minInit,lgInit), pctMax=pctVsGross(maxInit,lgInit);
   h+='<fieldset><legend>C · Proposed offer</legend><div class="frow3">'+
     field("Offer type",'<select class="select" name="offerType" id="f-offerType"><option value="range"'+(!single?" selected":"")+'>Range</option><option value="single"'+(single?" selected":"")+'>Single number</option></select><div class="hint">Single number: one Offer plan field. Range: Offer plan min + max.</div>')+
-    field("Last salary — gross (optional) "+prd("OA-04"),'<input class="input" name="lastGross" type="number" value="'+sn("lastGross")+'" placeholder="e.g. 7800000"><div class="hint">At least one of gross / net is required; both are allowed. % uses last salary gross.</div>')+
-    field("Last salary — net (optional) "+prd("OA-04"),'<input class="input" name="lastNet" type="number" value="'+sn("lastNet")+'" placeholder="e.g. 7000000">')+'</div>'+
+    field("Last salary — gross (optional) "+prd("OA-04"),'<input class="input money" name="lastGross" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(sn("lastGross"))+'" placeholder="e.g. 7.800.000"><div class="hint">At least one of gross / net is required; both are allowed. Type digits only — thousand separators are added as you type. % uses last salary gross.</div>')+
+    field("Last salary — net (optional) "+prd("OA-04"),'<input class="input money" name="lastNet" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(sn("lastNet"))+'" placeholder="e.g. 7.000.000">')+'</div>'+
     '<div class="frow3">'+
-    '<div class="field"><span class="label">Expected salary — gross (optional)</span><div class="num-pct"><input class="input" name="expectedGross" type="number" value="'+sn("expectedGross")+'" placeholder="e.g. 9000000"><span class="badge pct-chip '+pctE.cls+'" id="pct-expected" title="vs last salary gross">'+pctE.txt+'</span></div><div class="hint">Candidate expectation — shown to approvers in the offer summary. % is automatic vs last salary gross.</div></div>'+
-    '<div class="field" id="fld-offerMin"><span class="label">Offer plan <span id="lbl-offerMinTxt">'+(single?"(single number)":"min")+'</span> '+prd("GS-02")+'</span><div class="num-pct"><input class="input" name="offerMin" type="number" value="'+sn("offerMin")+'" placeholder="e.g. 8900000"><span class="badge pct-chip '+pctMin.cls+'" id="pct-offerMin" title="vs last salary gross">'+pctMin.txt+'</span></div></div>'+
-    '<div class="field" id="fld-offerMax" style="'+(single?"display:none":"")+'"><span class="label">Offer plan max</span><div class="num-pct"><input class="input" name="offerMax" type="number" value="'+sn("offerMax")+'" placeholder="e.g. 9300000" data-fmax="1"><span class="badge pct-chip '+pctMax.cls+'" id="pct-offerMax" title="vs last salary gross">'+pctMax.txt+'</span></div></div>'+
+    '<div class="field"><span class="label">Expected salary — gross (optional)</span><div class="num-pct"><input class="input money" name="expectedGross" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(sn("expectedGross"))+'" placeholder="e.g. 9.000.000"><span class="badge pct-chip '+pctE.cls+'" id="pct-expected" title="vs last salary gross">'+pctE.txt+'</span></div><div class="hint">Candidate expectation — shown to approvers in the offer summary. % is automatic vs last salary gross.</div></div>'+
+    '<div class="field" id="fld-offerMin"><span class="label">Offer plan <span id="lbl-offerMinTxt">'+(single?"(single number)":"min")+'</span> '+prd("GS-02")+'</span><div class="num-pct"><input class="input money" name="offerMin" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(sn("offerMin"))+'" placeholder="e.g. 8.900.000"><span class="badge pct-chip '+pctMin.cls+'" id="pct-offerMin" title="vs last salary gross">'+pctMin.txt+'</span></div></div>'+
+    '<div class="field" id="fld-offerMax" style="'+(single?"display:none":"")+'"><span class="label">Offer plan max</span><div class="num-pct"><input class="input money" name="offerMax" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(sn("offerMax"))+'" placeholder="e.g. 9.300.000" data-fmax="1"><span class="badge pct-chip '+pctMax.cls+'" id="pct-offerMax" title="vs last salary gross">'+pctMax.txt+'</span></div></div>'+
     '</div>'+
     '<div class="frow3">'+
     field("Assessed grade (= grade recommendation) "+prd("GS-04","OA-05"),'<select class="select" name="assessed"><option value="">Select…</option>'+GRADES.map(function(g){return '<option value="'+g+'"'+(g===sn("assessed","B2")?" selected":"")+'>'+g+'</option>';}).join("")+'</select><div class="hint">One input for both — the assessed grade is also the grade recommendation (OA-05).</div>')+
     field("ESOP?",'<select class="select" name="esopOn"'+(freCt?" disabled":"")+'><option value="no"'+(!esopOn?" selected":"")+'>No</option><option value="yes"'+(esopOn?" selected":"")+'>Yes</option></select>')+
-    '<div class="field" id="fld-esopAmount" style="'+(esopOn&&!freCt?"":"display:none")+'"><span class="label">ESOP amount (IDR)</span><input class="input" name="esopAmount" type="number" placeholder="e.g. 200000000" value="'+(esopOn?sn2amt(vD.esop):"")+'"></div>'+
+    '<div class="field" id="fld-esopAmount" style="'+(esopOn&&!freCt?"":"display:none")+'"><span class="label">ESOP amount (IDR)</span><input class="input money" name="esopAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 200.000.000" value="'+fmtMoneyInput(esopOn?sn2amt(vD.esop):"")+'"></div>'+
     '</div>'+
     '<div class="frow3">'+
     field("Sign-in bonus?",'<select class="select" name="signOnOn"'+(freCt?" disabled":"")+'><option value="no"'+(!signOnOn?" selected":"")+'>No</option><option value="yes"'+(signOnOn?" selected":"")+'>Yes</option></select>')+
-    '<div class="field" id="fld-signOnAmount" style="'+(signOnOn&&!freCt?"":"display:none")+'"><span class="label">Sign-in bonus amount (IDR)</span><input class="input" name="signOnAmount" type="number" placeholder="e.g. 15000000" value="'+(signOnOn?sn2amt(vD.signOn):"")+'"></div>'+
+    '<div class="field" id="fld-signOnAmount" style="'+(signOnOn&&!freCt?"":"display:none")+'"><span class="label">Sign-in bonus amount (IDR)</span><input class="input money" name="signOnAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 15.000.000" value="'+fmtMoneyInput(signOnOn?sn2amt(vD.signOn):"")+'"></div>'+
     '<div></div></div>'+
     field("Remarks",'<input class="input" name="remarks" placeholder="optional" value="'+sv("remarks")+'">')+
     '</fieldset>';
@@ -1916,8 +1941,8 @@ function pageOfferNew(qs){
     h+='<fieldset><legend>G · Function-specific — Channel Operations '+prd("OA-08")+'</legend>'+
       '<div class="mini mb8">Package comparison table (Channel Ops standard field).</div>'+
       '<div class="frow3">'+
-      field("Candidate current total package",' <input class="input" name="xo-current" type="number" placeholder="e.g. 9500000" value="'+(vD&&vD.extraFn&&vD.extraFn.current?vD.extraFn.current:"")+'">')+
-      field("Astro proposed total (fixed + allowances)",'<input class="input" name="xo-proposed" type="number" placeholder="e.g. 9200000" value="'+(vD&&vD.extraFn&&vD.extraFn.proposed?vD.extraFn.proposed:"")+'">')+
+      field("Candidate current total package",' <input class="input money" name="xo-current" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 9.500.000" value="'+fmtMoneyInput(vD&&vD.extraFn&&vD.extraFn.current?vD.extraFn.current:"")+'">')+
+      field("Astro proposed total (fixed + allowances)",'<input class="input money" name="xo-proposed" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 9.200.000" value="'+fmtMoneyInput(vD&&vD.extraFn&&vD.extraFn.proposed?vD.extraFn.proposed:"")+'">')+
       field("Notes (incentives, vehicle, thr)",'<input class="input" name="xo-notes" placeholder="e.g. current role has fuel allowance" value="'+esc(vD&&vD.extraFn&&vD.extraFn.notes||"")+'">')+'</div></fieldset>';
   } else if(req.fn==="Customer Growth & Marketing"){
     h+='<fieldset><legend>G · Function-specific — CGM readiness checklist '+prd("OA-08")+'</legend>'+
@@ -2479,7 +2504,7 @@ function submitOffer(cid,asDraft,draftId){
   var f=$("#offer-form"); var c=CANDS[cid], req=REQS[c.reqId];
   var draft=draftId?findOffer(draftId):null;
   if(draft&&(draft.status!=="Draft"||!taOwns(draft))) draft=null;
-  var lo=parseInt(f.offerMin.value,10)||null, hi=parseInt(f.offerMax.value,10)||null;
+  var lo=parseMoney(f.offerMin.value), hi=parseMoney(f.offerMax.value);
   var type=f.offerType.value;
   if(type==="single"){ hi=lo; }
   var mStat=(f.maritalStatus&&f.maritalStatus.value)||"Single"; if(["Single","Married","Widow"].indexOf(mStat)<0) mStat="Single";
@@ -2489,11 +2514,11 @@ function submitOffer(cid,asDraft,draftId){
   var newName=(f.candName&&String(f.candName.value||"").trim())||c.name;
   var v={
     no:1,id:"NEW-V1",contractType:f.contractType.value,assessed:f.assessed.value||null,candidateType:f.candidateType?f.candidateType.value:"",refcheckPassed:!!(f.refcheckPassed&&f.refcheckPassed.checked),
-    candName:newName,maritalStatus:mStat,kids:kidsReq?kidsNum:null,expectedGross:parseInt(f.expectedGross&&f.expectedGross.value,10)||null,
-    lastGross:parseInt(f.lastGross.value,10)||null,lastNet:parseInt(f.lastNet&&f.lastNet.value,10)||null,lastGrossEst:parseInt(f.lastGrossEst&&f.lastGrossEst.value,10)||null,
+    candName:newName,maritalStatus:mStat,kids:kidsReq?kidsNum:null,expectedGross:parseMoney(f.expectedGross&&f.expectedGross.value),
+    lastGross:parseMoney(f.lastGross.value),lastNet:parseMoney(f.lastNet&&f.lastNet.value),lastGrossEst:parseMoney(f.lastGrossEst&&f.lastGrossEst.value),
     offerMin:lo,offerMax:hi,final:null,
-    esop:(FREELANCE_FAMILY.indexOf(f.contractType.value)>=0)?null:(f.esopOn.value==="yes"?{on:true,amount:parseInt(f.esopAmount.value,10)||0,note:"4-year vesting"}:null),
-    signOn:(FREELANCE_FAMILY.indexOf(f.contractType.value)>=0)?null:(f.signOnOn.value==="yes"?{on:true,amount:parseInt(f.signOnAmount.value,10)||0,note:"Paid on first payroll"}:null),
+    esop:(FREELANCE_FAMILY.indexOf(f.contractType.value)>=0)?null:(f.esopOn.value==="yes"?{on:true,amount:parseMoney(f.esopAmount.value)||0,note:"4-year vesting"}:null),
+    signOn:(FREELANCE_FAMILY.indexOf(f.contractType.value)>=0)?null:(f.signOnOn.value==="yes"?{on:true,amount:parseMoney(f.signOnAmount.value)||0,note:"Paid on first payroll"}:null),
     targetJoin:f.targetJoin.value||null,location:f.location.value,status:"Draft",remarks:f.remarks?f.remarks.value.trim():"",
     rationale:{challenges:f.challenges.value.trim(),revisit:f.revisit.value.trim(),core:f.core.value.trim(),gradeRec:""},
     biz:{reason:f.reason.value.trim(),workload:f.workload.value.trim(),impact:f.impact.value.trim(),automation:f.automation.value.trim(),projects:f.projects.value.trim()},
@@ -2545,7 +2570,7 @@ function submitOffer(cid,asDraft,draftId){
     /* OA-05: the grade recommendation is the assessed grade — one input, not two */
     v.rationale.gradeRec=v.assessed?("Assessed grade "+v.assessed):"";
     /* OA-08 (v0.4): function-specific fields */
-    var xoCur=parseInt(f["xo-current"]?f["xo-current"].value:0,10)||null, xoProp=parseInt(f["xo-proposed"]?f["xo-proposed"].value:0,10)||null;
+    var xoCur=parseMoney(f["xo-current"]?f["xo-current"].value:""), xoProp=parseMoney(f["xo-proposed"]?f["xo-proposed"].value:"");
     if(req.fn==="Channel Operations"&&(xoCur||xoProp)) v.extraFn={current:xoCur,proposed:xoProp,notes:(f["xo-notes"]?f["xo-notes"].value:"").trim()};
     if(req.fn==="Customer Growth & Marketing"){ var cks=$$(".xo-ck").filter(function(x){return x.checked;}).map(function(x){return x.value;}); if(cks.length) v.extraFn={checklist:cks}; }
   } else {
@@ -3649,6 +3674,8 @@ function offerFormLive(f){
   justifyVisibility();
 }
 document.addEventListener("input",function(e){
+  var t=e.target;
+  if(t&&t.classList&&t.classList.contains("money")) formatMoneyField(t);
   var f=e.target.closest("form[data-live]"); if(!f) return;
   if(f.id==="offer-form") offerFormLive(f);
 });
