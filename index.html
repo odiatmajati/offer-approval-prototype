@@ -606,7 +606,7 @@ var OFFERS=[
     cc:["Budi Santoso (Function Head)","Ardi Nugraha (N-1 Function Head)","Sarah Lim (People Partner)","Rani Wijaya (TA)"]},
    {id:"LTR-0242",template:"PKWTT — Standard",contractType:"PKWTT",contractMonths:0,adjustmentMonths:0,adjustmentDays:0,paymentType:"—",remarks:"Revised after renegotiation — within the approved offer range, no re-approval (RV-07).",offerDate:"2026-11-27",firstDay:"2026-12-07",signingDays:2,contractLength:"—",payType:"—",
     gross:7200000,basic:5700000,meal:900000,transport:600000,returnDate:"2026-11-29",contractEnd:"—",
-    status:"signed",signingStatus:"signed",sentAt:"2026-11-27T16:00",viewedAt:"2026-11-27T18:00",signedAt:"2026-11-28T10:00",
+    status:"signed",signingStatus:"signed",sentAt:"2026-11-27T16:00",viewedAt:"2026-11-27T18:00",signedAt:"2026-11-28T10:00",replacesId:"LTR-0240",
     cc:["Budi Santoso (Function Head)","Ardi Nugraha (N-1 Function Head)","Sarah Lim (People Partner)","Rani Wijaya (TA)"]}
   ]
  }
@@ -1221,7 +1221,7 @@ function letterReviewsBody(){
     if(!rev.length) h+='<tr><td colspan="9" class="empty"><div class="big">📄</div>You have not reviewed any offer letters yet.</td></tr>';
     rev.forEach(function(o){
       var l=letterCurrent(o), c=CANDS[o.candidateId];
-      h+='<tr><td><b>'+o.id+'</b></td><td>'+esc(c.name)+'</td><td>'+l.id+'</td><td>'+scenarioBadge(curVer(o).scenario)+'</td><td class="mini">'+esc(l.template)+'</td><td>'+letterStatusChip(l)+'</td>'+
+      h+='<tr><td><b>'+o.id+'</b></td><td>'+esc(c.name)+'</td><td>'+l.id+replacesBadge(o,l)+'</td><td>'+scenarioBadge(curVer(o).scenario)+'</td><td class="mini">'+esc(l.template)+'</td><td>'+letterStatusChip(l)+'</td>'+
         '<td class="mini">'+fmtDT(l.reviewedAt||l.sentAt)+'</td><td class="mini">'+esc(l.reviewComment||"—")+'</td>'+
         '<td><div class="flex"><button class="btn btn-outline btn-sm" data-action="preview-letter" data-id="'+o.id+'" data-l="'+l.id+'">'+ic("eye")+' Preview</button>'+
         '<button class="btn btn-ghost btn-sm" data-action="download-letter" data-id="'+o.id+'">'+ic("download")+' PDF</button>'+
@@ -1235,7 +1235,7 @@ function letterReviewsBody(){
   if(!pend.length) h+='<tr><td colspan="8" class="empty"><div class="big">✅</div>No offer letters waiting for review.</td></tr>';
   pend.forEach(function(o){
     var l=letterCurrent(o), c=CANDS[o.candidateId];
-    h+='<tr><td><b>'+o.id+'</b></td><td>'+esc(c.name)+'</td><td>'+l.id+(l.revision>1?' <span class="badge b-gray">rev '+l.revision+'</span>':"")+'</td>'+
+    h+='<tr><td><b>'+o.id+'</b></td><td>'+esc(c.name)+'</td><td>'+l.id+(l.revision>1?' <span class="badge b-gray">rev '+l.revision+'</span>':"")+replacesBadge(o,l)+'</td>'+
       '<td>'+scenarioBadge(curVer(o).scenario)+'</td><td class="mini">'+esc(l.template)+'</td><td class="mini">'+money(o,l.gross)+'</td><td class="mini">'+fmtDT(l.submittedAt||l.generatedAt)+'</td>'+
       '<td><div class="flex"><a class="btn btn-ghost btn-sm" href="#/offer/'+o.id+'">'+ic("briefcase")+' Offer</a><button class="btn btn-primary btn-sm" data-action="review-letter" data-id="'+o.id+'">'+ic("eye")+' Review letter</button></div></td></tr>';
   });
@@ -1589,7 +1589,7 @@ function pageOfferBody(o,embedded){
   /* offer letter panel (Phase 2) */
   var latestL=letterCurrent(o);
   if(["lead_ta","sr_lead_ta"].indexOf(state.role)>=0&&latestL&&latestL.status==="in_review"&&!latestL.manualApproved){
-    h+='<div class="card mb16" style="border-color:#fcd34d"><div class="card-h"><h3>'+ic("file")+' Letter review needed</h3>'+letterStatusChip(latestL.status)+'<span class="right mini">Admin TA review — Lead TA or Senior Lead TA</span></div><div class="card-b"><div class="mini mb8">'+esc(latestL.id)+' · '+esc(CANDS[o.candidateId].name)+' · '+esc(latestL.template)+'</div>'+
+    h+='<div class="card mb16" style="border-color:#fcd34d"><div class="card-h"><h3>'+ic("file")+' Letter review needed</h3>'+letterStatusChip(latestL)+'<span class="right mini">Admin TA review — Lead TA or Senior Lead TA</span></div><div class="card-b"><div class="mini mb8">'+esc(latestL.id)+' · '+esc(CANDS[o.candidateId].name)+' · '+esc(latestL.template)+'</div>'+
       '<div class="flex"><button class="btn btn-outline" data-action="review-letter" data-id="'+o.id+'">'+ic("eye")+' Review PDF</button>'+
       '<button class="btn btn-success" data-action="letter-approve" data-id="'+o.id+'">'+ic("check")+' Approve &amp; send via PandaDoc</button>'+
       '<button class="btn btn-outline" data-action="letter-approve-manual" data-id="'+o.id+'">'+ic("download")+' Approve → manual send (OL-17)</button></div>'+
@@ -1602,7 +1602,7 @@ function pageOfferBody(o,embedded){
         (o.verbal&&o.verbal.result==="Accepted"?'<a class="btn btn-primary" href="#/offer/'+o.id+'/letter">'+ic("plus")+' '+(o.renegotiating?"Create revised Offer Letter":"Create Offer Letter")+'</a>':'<span class="mini">Available once the verbal offer is accepted.</span>')+'</div></div>';
     }
     o.letters.forEach(function(l){
-      h+='<div class="card mb16"><div class="card-h"><h3>'+ic("file")+' Offer letter '+l.id+'</h3><span class="right">'+letterStatusChip(l.status)+(l.revision>1?' <span class="badge b-gray">rev '+l.revision+'</span>':"")+'</span></div><div class="card-b">'+
+      h+='<div class="card mb16"><div class="card-h"><h3>'+ic("file")+' Offer letter '+l.id+'</h3>'+replacesBadge(o,l)+'<span class="right">'+letterStatusChip(l)+(l.revision>1?' <span class="badge b-gray">rev '+l.revision+'</span>':"")+'</span></div><div class="card-b">'+
         '<dl class="kv"><dt>Template</dt><dd>'+esc(l.template)+'</dd><dt>Offer date</dt><dd>'+fmtD(l.offerDate)+'</dd>'+
         '<dt>First day</dt><dd>'+fmtD(l.firstDay)+(l.contractEnd&&l.contractEnd!=="—"?' · contract ends '+fmtD(l.contractEnd):" · permanent")+'</dd>'+
         '<dt>Return date</dt><dd>'+fmtD(l.returnDate)+' <span class="mini">('+l.signingDays+' days)</span></dd>'+
@@ -1629,7 +1629,7 @@ function pageOfferBody(o,embedded){
   }
   if(state.role==="hm"&&o.letters.length){
     var ls=letterCurrent(o);
-    h+='<div class="card mb16"><div class="card-h"><h3>'+ic("file")+' Offer letter</h3></div><div class="card-b"><dl class="kv"><dt>Status</dt><dd>'+letterStatusChip(ls.status)+'</dd></dl></div></div>';
+    h+='<div class="card mb16"><div class="card-h"><h3>'+ic("file")+' Offer letter</h3></div><div class="card-b"><dl class="kv"><dt>Status</dt><dd>'+letterStatusChip(ls)+'</dd></dl></div></div>';
   }
   /* post-signing renegotiation & candidate decline / cancel join */
   var lastL=letterCurrent(o);
@@ -1909,7 +1909,7 @@ function pageLetter(id){
   var editable=!existing||existing.status==="draft";
   var h='<div class="page-head"><a class="btn btn-ghost btn-sm" href="#/offer/'+o.id+'">'+ic("back")+' '+o.id+'</a></div>'+
     '<div class="page-head"><div><h1>'+(existing?'Offer Letter '+existing.id:'Create Offer Letter')+'</h1><div class="sub">Contract type comes from the offer; preview before submitting to Lead TA. '+prd("OL-01","OL-02")+'</div></div>'+
-    (existing?'<div class="actions">'+letterStatusChip(existing.status)+'</div>':"")+'</div>';
+    (existing?'<div class="actions">'+letterStatusChip(existing)+'</div>':"")+'</div>';
   if(!(o.verbal&&o.verbal.result==="Accepted")&&!existing) return h+'<div class="alert err">'+ic("alert")+'<div>Letter can only be created for an approved version with an accepted verbal offer. '+prd("OL-01")+'</div></div>';
   if(existing&&!editable){
     return h+'<div class="alert info">'+ic("info")+'<div>This letter is <b>'+String(existing.status).replace(/_/g," ")+'</b> — it cannot be edited now.</div>'+
@@ -1980,7 +1980,7 @@ function letterStatusChip(st,l){
   var m={draft:["b-gray","Draft"],in_review:["b-amber","In Review"],sent:["b-blue","Sent"],signed:["b-green","Signed"],void:["b-red","Void"]};
   var x=m[st]||["b-outline",st||"—"];
   var t=x[1];
-  if(st==="void"&&l&&l.voidReason) t+=" — "+l.voidReason;
+  if(st==="void"&&l&&l.voidReason) t+=" — "+((l.supersededBy&&/Replaced/i.test(l.voidReason))?("Replaced by "+l.supersededBy):l.voidReason);
   if(st==="in_review"&&l&&l.manualApproved) t+=" (approved — awaiting manual send)";
   return '<span class="badge '+x[0]+'">'+t+'</span>';
 }
@@ -2253,14 +2253,17 @@ function pageAudit(){
 
 /* ── 22. Page: Letters (People Ops) ───────────────────────────── */
 function pageLetters(){
-  var h='<div class="page-head"><div><h1>Offer Letters</h1><div class="sub">Signed letters received from the ATS for onboarding. Final letters only — salary visible. '+prd("§6")+'</div></div></div>';
+  var h='<div class="page-head"><div><h1>Offer Letters</h1><div class="sub">Signed letters received from the ATS for onboarding. Replaced / Void letters stay visible so you always know which letter is in force — salary visible. '+prd("§6")+'</div></div></div>';
   var any=false;
   h+='<div class="card"><table class="table"><thead><tr><th>Letter</th><th>Candidate</th><th>Position</th><th>First day</th><th>Basic</th><th>Status</th><th></th></tr></thead><tbody>';
-  OFFERS.forEach(function(o){ o.letters.forEach(function(l){
-    if(l.status!=="signed") return; any=true;
-    var c=CANDS[o.candidateId];
-    h+='<tr><td><b>'+l.id+'</b></td><td>'+esc(c.name)+'</td><td>'+esc(c.pos)+'</td><td>'+fmtD(l.firstDay)+'</td><td class="num">'+idr(l.basic)+'</td><td>'+letterStatusChip(l)+'</td><td><button class="btn btn-outline btn-sm" data-action="download-sim">'+ic("download")+' PDF</button></td></tr>';
-  }); });
+  OFFERS.forEach(function(o){
+    if(!canViewOffer(o)) return;
+    o.letters.forEach(function(l){
+      if(["signed","void"].indexOf(l.status)<0) return; any=true;
+      var c=CANDS[o.candidateId];
+      h+='<tr'+(l.status==="void"?' style="opacity:.78"':"")+'><td><b>'+l.id+'</b>'+replacesBadge(o,l)+'</td><td>'+esc(c.name)+'</td><td>'+esc(c.pos)+'</td><td>'+fmtD(l.firstDay)+'</td><td class="num">'+idr(l.basic)+'</td><td>'+letterStatusChip(l)+'</td><td><button class="btn btn-outline btn-sm" data-action="download-sim">'+ic("download")+' PDF</button></td></tr>';
+    });
+  });
   if(!any) h+='<tr><td colspan="7" class="empty"><div class="big">📄</div>No signed letters yet — they appear here automatically after signing. '+prd("OL-11")+'</td></tr>';
   h+='</tbody></table></div>';
   return h;
@@ -2689,6 +2692,16 @@ function cancelJoin(o,why){
   refresh();
 }
 function letterCurrent(o){ return o.letters[o.letters.length-1]||null; }
+function letterReplacesId(o,l){
+  if(!o||!l) return null;
+  if(l.replacesId) return l.replacesId;
+  for(var i=0;i<o.letters.length;i++){ if(o.letters[i].supersededBy===l.id) return o.letters[i].id; }
+  return null;
+}
+function replacesBadge(o,l){
+  var rep=letterReplacesId(o,l);
+  return rep?' <span class="badge b-purple">'+ic("refresh",10)+' Replaces '+esc(rep)+'</span>':"";
+}
 function letterCC(o,l){
   var v=curVer(o);
   var n1=(l&&l.n1Email?l.n1Email+" (N-1 Function Head)":null);
@@ -2720,7 +2733,15 @@ function upsertLetter(o,vals){
   l.cc=letterCC(o,l); l.exception=vals.exceptionReason||"";
   l.revision=(l.revision||0)+1; l.status="draft"; l.generatedAt=nowISO();
   l.returnDate=null; /* OL-05 (v0.4): return date = send date + signing duration, set at send */
-  if(!editable){ o.letters.push(l); }
+  if(!editable){
+    if(!l.replacesId&&o.renegotiating){
+      var prevSigned=null;
+      for(var i=o.letters.length-1;i>=0;i--){ if(["signed","sent"].indexOf(o.letters[i].status)>=0){ prevSigned=o.letters[i].id; break; } }
+      if(!prevSigned&&o.renegotiation&&o.renegotiation.previousLetterId) prevSigned=o.renegotiation.previousLetterId;
+      if(prevSigned) l.replacesId=prevSigned;
+    }
+    o.letters.push(l);
+  }
   return l;
 }
 function generateLetter(o){
@@ -2752,7 +2773,7 @@ function submitLetterReview(o){
 }
 function letterModalHtml(o,l){
   var canReview=(["lead_ta","sr_lead_ta"].indexOf(state.role)>=0&&l.status==="in_review"&&!l.manualApproved);
-  return '<div class="m-h"><h3>'+ic("eye")+' PDF preview — '+l.id+' '+letterStatusChip(l.status)+'</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+letterPreviewHtml(o,l)+
+  return '<div class="m-h"><h3>'+ic("eye")+' PDF preview — '+l.id+' '+letterStatusChip(l)+'</h3>'+replacesBadge(o,l)+'<button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+letterPreviewHtml(o,l)+
     (l.revision&&l.revision>1?'<div class="mini mt8">Revision '+l.revision+' · regenerated by TA</div>':"")+
     (l.status==="draft"&&l.reviewComment?'<div class="alert warn mt8">'+ic("alert")+'<div><b>Admin TA requested changes:</b> '+esc(l.reviewComment)+'</div></div>':"")+
     (canReview?'<div class="sep"></div><div class="mini mb8"><b>Admin TA review '+prd("OL-13","OL-14")+'</b><span class="mini">Any Admin TA (Lead TA or Senior Lead TA) can review. Submitted by 16:00 = reviewed same day.</span></div><textarea class="textarea" id="letter-review-cmt" placeholder="Comment (required for Request Changes)"></textarea>':"")+
@@ -2776,11 +2797,16 @@ function completeLetterSend(o,l,manual,link){
     notify("hm",o.id,"Join date changed — FYI",CANDS[o.candidateId].name+" — new first day "+fmtD(l.firstDay)+" (letter "+l.id+"); the previous letter is Void (Replaced).");
   }
   if(o.renegotiating){
-    o.letters.forEach(function(x){ if(x.id!==l.id&&x.status==="signed"){ x.status="void"; x.voidReason="Replaced by a new letter"; x.supersededBy=l.id; x.supersededAt=nowISO(); aLog(o.id,"letter",x.id,"Letter void (Replaced by a new letter)","Replaced by "+l.id+" after post-signing renegotiation; signed file kept"); } });
+    var replacedId=l.replacesId||null;
+    o.letters.forEach(function(x){ if(x.id!==l.id&&x.status==="signed"){
+      if(!replacedId) replacedId=x.id;
+      x.status="void"; x.voidReason="Replaced by a new letter"; x.supersededBy=l.id; x.supersededAt=nowISO(); aLog(o.id,"letter",x.id,"Letter void (Replaced by a new letter)","Replaced by "+l.id+" after post-signing renegotiation; signed file kept");
+    }});
+    if(replacedId&&!l.replacesId){ l.replacesId=replacedId; aLog(o.id,"letter",l.id,"Replaces previous letter",replacedId+" — void (Replaced); signed file kept"); }
     o.renegotiation=o.renegotiation||{}; o.renegotiation.doneAt=nowISO();
     o.renegotiating=false;
-    aLog(o.id,"offer",o.id,"Renegotiation completed","New letter "+l.id+" sent; previous signed letter void (Replaced), signed file kept");
-    notify("people_ops",o.id,"Renegotiation completed — new OL signed flow",o.id+" · "+l.id+" supersedes the previous letter.");
+    aLog(o.id,"offer",o.id,"Renegotiation completed","New letter "+l.id+" sent; previous signed letter "+(l.replacesId||"")+" void (Replaced), signed file kept");
+    notify("people_ops",o.id,"Renegotiation completed — new OL signed flow",o.id+" · "+l.id+" supersedes "+(l.replacesId||"the previous letter")+".");
   }
   notify("ta",o.id,"Letter sent — "+o.id,l.id+" sent "+(manual?"manually via PandaDoc + OL email (OL-17)":"automatically after Admin TA approval")+".");
   notify("people_ops",o.id,"Offer letter sent — "+o.id,CANDS[o.candidateId].name+" · awaiting signature");
