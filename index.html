@@ -2252,19 +2252,43 @@ function pageAudit(){
 }
 
 /* ── 22. Page: Letters (People Ops) ───────────────────────────── */
+var letterFilter={joinFrom:"",joinTo:"",contract:"",grade:""};
+function letterGrade(o,l){ var vv=o.versions.find(function(x){ return x.id===l.versionId; })||curVer(o); return vv.assessed||"—"; }
 function pageLetters(){
-  var h='<div class="page-head"><div><h1>Offer Letters</h1><div class="sub">Signed letters received from the ATS for onboarding. Replaced / Void letters stay visible so you always know which letter is in force — salary visible. '+prd("§6")+'</div></div></div>';
-  var any=false;
-  h+='<div class="card"><table class="table"><thead><tr><th>Letter</th><th>Candidate</th><th>Position</th><th>First day</th><th>Basic</th><th>Status</th><th></th></tr></thead><tbody>';
+  var h='<div class="page-head"><div><h1>Offer Letters</h1><div class="sub">Signed letters received from the ATS for onboarding — total gross, contract type, grade and join date ready for payroll. Replaced / Void letters stay visible so you always know which letter is in force — salary visible. '+prd("§6")+'</div></div></div>';
+  var all=[];
   OFFERS.forEach(function(o){
     if(!canViewOffer(o)) return;
     o.letters.forEach(function(l){
-      if(["signed","void"].indexOf(l.status)<0) return; any=true;
-      var c=CANDS[o.candidateId];
-      h+='<tr'+(l.status==="void"?' style="opacity:.78"':"")+'><td><b>'+l.id+'</b>'+replacesBadge(o,l)+'</td><td>'+esc(c.name)+'</td><td>'+esc(c.pos)+'</td><td>'+fmtD(l.firstDay)+'</td><td class="num">'+idr(l.basic)+'</td><td>'+letterStatusChip(l)+'</td><td><button class="btn btn-outline btn-sm" data-action="download-sim">'+ic("download")+' PDF</button></td></tr>';
+      if(["signed","void"].indexOf(l.status)<0) return;
+      all.push({o:o,l:l,grade:letterGrade(o,l)});
     });
   });
-  if(!any) h+='<tr><td colspan="7" class="empty"><div class="big">📄</div>No signed letters yet — they appear here automatically after signing. '+prd("OL-11")+'</td></tr>';
+  var rows=all.filter(function(it){
+    var l=it.l;
+    if(letterFilter.joinFrom&&l.firstDay<letterFilter.joinFrom) return false;
+    if(letterFilter.joinTo&&l.firstDay>letterFilter.joinTo) return false;
+    if(letterFilter.contract&&l.contractType!==letterFilter.contract) return false;
+    if(letterFilter.grade&&it.grade!==letterFilter.grade) return false;
+    return true;
+  });
+  var contracts=[], grades=[];
+  all.forEach(function(it){ if(contracts.indexOf(it.l.contractType)<0) contracts.push(it.l.contractType); if(grades.indexOf(it.grade)<0) grades.push(it.grade); });
+  contracts.sort(); grades.sort();
+  var active=letterFilter.joinFrom||letterFilter.joinTo||letterFilter.contract||letterFilter.grade;
+  h+='<div class="toolbar">'+
+    '<input class="input" type="date" title="Join date from" aria-label="Join date from" value="'+esc(letterFilter.joinFrom)+'" data-change="lf-join-from">'+
+    '<input class="input" type="date" title="Join date to" aria-label="Join date to" value="'+esc(letterFilter.joinTo)+'" data-change="lf-join-to">'+
+    '<select class="select" data-change="lf-contract"><option value="">All contract types</option>'+contracts.map(function(ct){ return '<option'+(letterFilter.contract===ct?" selected":"")+'>'+esc(ct)+'</option>'; }).join("")+'</select>'+
+    '<select class="select" data-change="lf-grade"><option value="">All grades</option>'+grades.map(function(g){ return '<option'+(letterFilter.grade===g?" selected":"")+'>'+esc(g)+'</option>'; }).join("")+'</select>'+
+    (active?'<button class="btn btn-ghost btn-sm" data-action="lf-reset">'+ic("x",12)+' Clear filters</button>':"")+
+    '<span class="pill-filter">'+rows.length+' letter'+(rows.length===1?"":"s")+' · '+all.length+' total</span></div>';
+  h+='<div class="card"><table class="table"><thead><tr><th>Letter</th><th>Candidate</th><th>Position</th><th>Contract type</th><th>Grade</th><th>Join date</th><th>Total gross</th><th>Basic</th><th>Status</th><th></th></tr></thead><tbody>';
+  rows.forEach(function(it){
+    var o=it.o, l=it.l, c=CANDS[o.candidateId];
+    h+='<tr'+(l.status==="void"?' style="opacity:.78"':"")+'><td><b>'+l.id+'</b>'+replacesBadge(o,l)+'</td><td>'+esc(c.name)+'</td><td>'+esc(c.pos)+'</td><td class="mini">'+esc(l.contractType||l.template||"—")+'</td><td>'+esc(it.grade)+'</td><td>'+fmtD(l.firstDay)+'</td><td class="num"><b>'+idr(l.gross)+'</b></td><td class="num">'+idr(l.basic)+'</td><td>'+letterStatusChip(l)+'</td><td><button class="btn btn-outline btn-sm" data-action="download-sim">'+ic("download")+' PDF</button></td></tr>';
+  });
+  if(!rows.length) h+='<tr><td colspan="10" class="empty"><div class="big">📄</div>'+(all.length?'No letters match the filters.':'No signed letters yet — they appear here automatically after signing.')+' '+prd("OL-11")+'</td></tr>';
   h+='</tbody></table></div>';
   return h;
 }
@@ -2900,6 +2924,7 @@ var ACTIONS={
   "toggle-bell":function(){ state.bellOpen=!state.bellOpen; renderHeader(); },
   "wait-tab":function(el){ waitTab=el.dataset.tab; refresh(); },
   "ol-tab":function(el){ olTab=el.dataset.tab; refresh(); },
+  "lf-reset":function(){ letterFilter={joinFrom:"",joinTo:"",contract:"",grade:""}; refresh(); },
   "mark-read":function(){ NOTIFS.forEach(function(n){ if(n.to===state.role) n.read=true; }); renderHeader(); },
   "open-notif":function(el){ state.bellOpen=false; var id=el.dataset.offer; NOTIFS.forEach(function(n){ if(n.to===state.role) n.read=true; }); if(id) go("#/offer/"+id); else { renderHeader(); refresh(); } },
   "user-menu":function(){ toast("Profile menu — outside prototype scope.","info"); },
@@ -3455,6 +3480,10 @@ document.addEventListener("change",function(e){
   else if(k==="filter-fn"){ listFilter.fn=el.value; refresh(); }
   else if(k==="filter-ta"){ listFilter.ta=el.value; refresh(); }
   else if(k==="filter-stuck"){ listFilter.stuck=el.value; refresh(); }
+  else if(k==="lf-join-from"){ letterFilter.joinFrom=el.value; refresh(); }
+  else if(k==="lf-join-to"){ letterFilter.joinTo=el.value; refresh(); }
+  else if(k==="lf-contract"){ letterFilter.contract=el.value; refresh(); }
+  else if(k==="lf-grade"){ letterFilter.grade=el.value; refresh(); }
   else if(k==="exempt-cutoff"){ EXEMPT_CUTOFF=el.value; aLog(null,"setting","c_level_exception","Cutoff grade tier changed","cutoff → "+EXEMPT_CUTOFF); toast("C-Level exception cutoff set to "+EXEMPT_CUTOFF+" — applies to offers submitted after now (AE-04).","ok"); refresh(); }
   else if(k==="exempt-fn"){ var f2=el.dataset.fn; var ix=EXEMPT_FUNCS.indexOf(f2);
     if(el.checked&&ix<0) EXEMPT_FUNCS.push(f2); if(!el.checked&&ix>=0) EXEMPT_FUNCS.splice(ix,1);
