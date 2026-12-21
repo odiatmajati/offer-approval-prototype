@@ -658,7 +658,7 @@ function pageAllowed(key){
   var r=state.role;
   var map={
     offers: ["ta","lead_ta","sr_lead_ta","sr_lead_pgx","pp","fh","c_level","cfo","hop","hm","admin"],
-    waiting: ["ta","sr_lead_ta","sr_lead_pgx","pp","fh","c_level","cfo","hop"],
+    waiting: ["ta","lead_ta","sr_lead_ta","sr_lead_pgx","pp","fh","c_level","cfo","hop"],
     letterReviews: ["lead_ta","sr_lead_ta"],
     letters: ["people_ops"],
     candidates:["ta","lead_ta","sr_lead_ta","sr_lead_pgx","pp","fh","c_level","hm","admin"],
@@ -809,7 +809,7 @@ function renderSidebar(){
   var showReqs=["ta","lead_ta","sr_lead_ta","sr_lead_pgx","pp","fh","c_level","hm","admin"].indexOf(r)>=0;
   var showCands=showReqs;
   var showOffers=["ta","lead_ta","sr_lead_ta","sr_lead_pgx","pp","fh","c_level","cfo","hop","hm","admin"].indexOf(r)>=0;
-  var showWait=isApproverRole();
+  var showWait=isApproverRole()||state.role==="lead_ta"; /* OL-13: Lead TA reaches Letter reviews through Approvals */
   var showLetters=r==="people_ops", showAdmin=r==="admin";
   var h='<div class="sb-brand"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAANs0lEQVR4Ae3deYxW1RkG8AcYZhhkG9ZhG2AQZoBhBkFAhDbGxv5RrVu01mgbg1sXcVcUtIgBgxZqadU0TWxdWivatKVLGlNTmxRRC4iVAYalDgKKgrIUpIACPW8uBhxmhvt93z3vPeee55cYAcfI4H3ud5b3vKcNFh09CqJAtQVRwBgAChoDQEFjAChoDAAFjQGgoDEAFDQGgILGAFDQGAAKGgNAQWMAKGgMAAWNAaCgMQAUNAaAgsYAUNAYAAoaA0BBYwAoaAwABY0BoKAxABQ0BoCCxgBQ0BgAChoDQEFjAChoDAAFjQGgoDEAFDQGgILGAFDQGAAKGgNAQWMAKGhFIG/85AygV0n04wNHkKjdh+J/7SMNwLYDyAQGwBN3VQHThsEJ9XuAJxuRCRwCeWBUV+DBGjhjeGdkBgPguI7tgMWTgQ7t4Iw+HZAZDIDjZo0ChnaCU2q6IDMYAId9rS9wRxWcM8SxQBaCAXBURUfgiXFAuzZwTlkx0CkjyycMgIPamof+x2bJc1BHOEkyWdsNmcAAOOgWs9x5SX84zdVw5ooBcEzlaW4tebZkyGnIBAbAIcVmqfN3U/wYX4/MyEoQA+CQB82SZ11XeKG8FJnAADhiQndgejW8MdqToJ4KA+AAGfIsmgSv9C4BOmdgKZQBcMD8OmCwh5PKigxMhBmAlF1qljtvHAovVWegKI4BSJEUlT02Dt7y8VOrKQYgRb8YD/T1uLIyC5thDEBKrq+Mit18VlcG7zEAKRhg3pzzauG9fhk4F8AAKJNCskVnAd2L4T05n9yzBF5jAJTdNxI4uycyoWt7oFt7eI0BUDSpB3CP0m7vwYS7RrTE96I4BkCJHCJ5eiLQUWn3dPrbUFHn+bkABkDJnNHAMKWjhL/dCixcDzR+AusqPF8KZQAUfGsw8N1KqNi63/y3VkQ/XrUH1vm+GcYAWCYPyJwas/qjcLb38FHg4leBjw5GP9+u0L3N93MBDIBlj47RGybcY8b9K3Yd//n6vbCur+fnAhgAi2TJ82Kls70vbgEWrPvir235H6yTxl39PQ4BA2DJiC5RADRsMpPdG5YDR5v8euM+qDjD45IIBsCCLmapc/EUoEThT1ce+ouWALs/PfmfaUyChc8FfQyABQ/U6C15zlwFvN3Cg77/8PEJsU21Hh+PZAASdk4v4LbhUPHyh8C8ta1/zVaFeYDPB+QZgAT17hDt9mqQN/u1y04e9zfV8F9Yd7rHvUIZgAQtqNNb8pSHf/P+U3/d+wqfALIX4GIP0zgYgIRcPSj6S4NcUfTH9+N9bZyQFKq47fGrm3zDACRA3vpyf5eG1z4GHlwT/+vfVloJGubpAXkGoEDyyf/CpKja07YdZtx/1evAJ5/F/3feUxgCiWGezgMYgALJDS4Te0DFtDdzr/Dcdaj5PYKkDfS0KpQBKICc7Lpb6YDLwg3Aoi3ImXxqaOwFjOAQKCzdzaTv6QlAqcLldRv3mXH/auTtY4UAVHlaFcoA5Glujc769wGzm3vhEmBnDhdZN1WvMBGWw/ElHj5NDEAerhkMfEepneEs8+ZfW+Bm1kaForhyswnYy8OaIAYgR3LAZbbSDS6LNgPz16Fg2xQOxhSZ5bAeHrZ6YQBy9NOxOru98ta+7S3gyKlqHWLQOBgjRnk4D2AAcnBnFXCBQjtDWee/fGlyb+53FA7HixEMQHbJ5XVaB1webgDe2o3EyCrQZwp9gvp7uBfAAMTQ3oxvn58UdUKzTUqc56xFoj4zw6i1CsMgH3eDGYAY5M0/vjusk8K166XEOYFxf1MbGIBmMQCncEY34AejYJ1Mdu/6N7DJUvXmDoXNMNkLKPbsiWIAWtFJ7u2dDBWPmOXOF/IodYhLYzNMzgT41ieIAWjFwrE6nc+kxHl2PazS2AsQVZ7VBDEALbiqApg6BNZJK8NvvwEcsLxK06i0FOpbVSgD0AzZ6Hpc6fK6GfU6pQoyBDpsYXLd1HDPJsIMQDNeUFryfHQ98OwmqDh0pLCCurgGetYslwFoYka1zgEX2Z2dXUCJcz40zgfXeNYjiAE4wdgy4H6FQjcZilzxGrBH4aTWiVYrtEgZUBr1C/UFA3CMDHlk6NNB4U9EDrcs3wl1O5RWgnzqGM0AHDPdDH2GKkzgXtkOzGtAKhpZFHcSBsA4rxy4dwSse9c8gFOXRRPSNCRZYNcany7OCz4AstH15JmwTh7665ZFrczT8qHSEKiSAfDHY2N1Nm/mrgFe3o5USXcIjQPyoz1aCQo6AHJn7/kKB1z+vA14KKVx/4mkP9BOhZWnQfwEcJ8Mfe5RGvfftELnQEocGs1y5WxwmSfng4MMgLQzfHaizm7vtJUmBAobUHFp3BojD78vB+SDDMDMkcCUnrDuobXAn2J2cdbyrtIk3JeL84ILQHXnaM3fNunlMy/ho41JeF+pWe6YbvBCUAHoXAS8eDbQqQhWyWrLpa8Ce3Po4qxljUI5hPBlLyCoADwwyn6xllQcy4XVDUq9eHIhrRynDYMKX84FWH4XuuO8PsDtVbDuiY1mY60RThlXZlaizIP/zQqdWidR7Uk5RBABkOt7nlK4vE4Otsjb3xVf7RPNd87tA3UDPJkEBxGAn58J9LPcuHWv2WD6+hJgX8rjfpnffKU3MMOsdE1QaOXSki7to1sztyuVX+Qr8wG46XTg4v6wTro4NyhNMJsjD/5lA4D7zYNf6cixxFozDHqZAUiPNGpaMAbWSamDHG9Mgxw+kZ6lMsZ37aZGH45HZjYAstu7eIr9Rk2ysXTDMqjra4YX95tVrcsHRA2pXFTtQYuUzAZgTo39gxkHj0T1/dsUP+ZrzPd0l5nYXtRfp5SjEBUeLIVmMgBf6qVT6PbQGuDvSiXOUrpx8/Doje8LH6pCMxeAbuat+MwEs8PXBlZJF+dcLqzOh9y6ckE/4I4qndqlpI0pg/MyFwC5vsh2O0O5fPrqN2CNTGxl5UqGOr7U1DSntG00P9G4pjVfmQrANwaaYYLCVr+0MLdxvPC0ouj3L3+Ve3jhXHMGljIAKgaZCdcjdbBuwTrgrx8gUbKic6sZ5lw7xM+L5lpTaz7BViodxs9HJgIgw/35Y6IQ2LRuLzA9wVKHoXLtklnKvMSDFZ189XX8kywTAbhteLQLatP+w2ZC+s9kGszWdo1qdK6sMOG1PFlPm+s3yHsfgBFms2WWQjvD768orIuzrOh8uVc0sZUitbYZf/A/V+d4hwivAyAFV786y/zd8nfxs/8AT21CXuTWFNm0kg4U41MsTktLTzMEKmrrTlOAprwOwL3VUUNbm6TA7ZaVyJm84W81qznXVvp3bVCSeppJfe8SvaOYufI2AOf2tr/b++mRqMQ5l1aG3c3/8FvMnGTqYGCAh/fmJq20XfRnwgAkSN4oMvSxTW5tjDvul82rW82Df6f5VCrL6IpOvuQopsYlffnw8kywtDO0vby2+D1g4Yb4Xy9Xqc4dzYe/OS7vZnsXgKlmTH35QFglH9c3roj/9VKvo9FqxVcu72p7FQDZ6FpgebdXlvkvWxq/1KHCbGb9cjyoFS53i/YmALJs/ocpUbWnTTNXRff2xlFsxv3PTXT3QIorXL4ww5sAyAEX22NJOdqYy+0tc83vabKHZcraykuj/RAXtcGiowq3xxZGdlBfOcfu7umW/WZP4W+5VS5+Hkg5kF6U4KtEvs/ihL/XDi1cXCf3IfdTGKPXvqTTmDdXzi+DSqfhpy0fcJE3gLQyzLVs9y2HqxzjunGoCUA5rKvq7GYAnB8CzR5l/4DLrHpg+S4ESevKpn6ONspyOgDSys92L8t/bDfzC8tHG12mdW+YqxNhZwMgb/15tbDq40PANf+KhkChWq3UzIufADmQ8f6PFA64THvTrdtb0rBBqYu1qxfnORkAqaK8xHI7w+c2A7/ZjODJxF/j3mJ5mbW0EpUm5wIgpcOzLR9wkRvTv7ccZOw4qHNoXT7Vyx3cMHQqAF3Nkuevz7J7g8unZsB/4RJgj4O3t6RButvtUrg6Vbh4Z4BTAZih0Afn9pXuluamZb3SPMCVrtUnciYAcoPL3ZYrKp83Y/7HN4KaWKP0QhjsYFGcEwGQAy7PWL7BRVZ7bl4Z9pJnSz5Q2guocXAlyIkAPD7Wfs34la9FEz462ValpeAhDh4RTT0A11UCl1k+4CL39cYtcQ7RKqXNsB4l9q+ozVWqAZAx4XzLN7gs/Qi4rx7Uim1KB9a7H+sQ4ZJUAyBne7tafCPIBW1XvJ5MN7csk653GjVBcibAtcNDqQVALq87vy+skttbtgZe6hBXvdIwaJxjzcFSCcAQM/T5oeWzvQ83AH/ZBopJaxg01LGlUPUAyLmW30+2WxeybGdU40/xvVNA39Nc9HGsQ4R6AGaOBOos7vbuNtv6VyyNtvgpvg1KAah1rEeQ6qJUexO3lz6I7tfKlUyg2seIq6z1N3LcnzM5ETd7NXJWkuMrdJ9jNVheHIonssXL1ohESWEAKGgMAAWNAaCgMQAUNAaAgsYAUNAYAAoaA0BBYwAoaAwABY0BoKAxABQ0BoCCxgBQ0BgAChoDQEFjAChoDAAFjQGgoDEAFDQGgILGAFDQGAAKGgNAQWMAKGgMAAWNAaCgMQAUNAaAgsYAUNAYAAoaA0BBYwAoaAwABY0BoKAxABQ0BoCCxgBQ0BgACtr/ATlMpDx5SnOVAAAAAElFTkSuQmCC" alt="Astro"><div><div class="t1">Astro HCMS</div><div class="t2">Human Capital Management</div></div></div>';
   h+='<div style="padding:10px 12px 0"><span class="proto-flag">'+ic("flag",11)+' PROTOTYPE</span></div>';
@@ -1127,16 +1127,18 @@ function myUpstream(){
   });
 }
 function pageWaiting(){
+  var leadOnly=state.role==="lead_ta"; /* OL-13: Lead TA sees only the Letter reviews tab */
+  if(leadOnly) waitTab="letters";
   var waiting=myPending(), approved=myApproved();
-  var h='<div class="page-head"><div><h1>Approvals</h1><div class="sub">Offer approval requests assigned to you as '+esc(PEOPLE[state.role].role)+'.'+prd("AP-05")+'</div></div>';
+  var h='<div class="page-head"><div><h1>Approvals</h1><div class="sub">'+(leadOnly?'Offer letter drafts waiting for Admin TA review. Letters submitted by 16:00 are reviewed the same day.'+prd("OL-13","OL-14"):'Offer approval requests assigned to you as '+esc(PEOPLE[state.role].role)+'.'+prd("AP-05"))+'</div></div>';
   if(waitTab==="waiting"){
     h+='<div class="actions"><button class="btn btn-outline" data-action="set-delegate">'+ic("user")+' Set delegate</button>'+
        '<button class="btn btn-primary" data-action="bulk-approve" id="bulk-btn" disabled>'+ic("check")+' Approve selected</button></div>';
   }
   h+='</div>';
   h+='<div class="tabs">'+
-    '<button class="tab'+(waitTab==="waiting"?" active":"")+'" data-action="wait-tab" data-tab="waiting">'+ic("clock",13)+' Waiting for me <span class="badge b-gray">'+waiting.length+'</span></button>'+
-    '<button class="tab'+(waitTab==="approved"?" active":"")+'" data-action="wait-tab" data-tab="approved">'+ic("check",13)+' Approved by me <span class="badge b-gray">'+approved.length+'</span></button>'+
+    (leadOnly?"":'<button class="tab'+(waitTab==="waiting"?" active":"")+'" data-action="wait-tab" data-tab="waiting">'+ic("clock",13)+' Waiting for me <span class="badge b-gray">'+waiting.length+'</span></button>'+
+    '<button class="tab'+(waitTab==="approved"?" active":"")+'" data-action="wait-tab" data-tab="approved">'+ic("check",13)+' Approved by me <span class="badge b-gray">'+approved.length+'</span></button>')+
     (isApproverRole()&&state.role!=="hop"?'<button class="tab'+(waitTab==="upstream"?" active":"")+'" data-action="wait-tab" data-tab="upstream">'+ic("eye",13)+' Upstream (read-only) <span class="badge b-gray">'+myUpstream().length+'</span></button>':"")+
     (["lead_ta","sr_lead_ta"].indexOf(state.role)>=0?'<button class="tab'+(waitTab==="letters"?" active":"")+'" data-action="wait-tab" data-tab="letters">'+ic("file",13)+' Letter reviews <span class="badge b-gray">'+OFFERS.filter(function(o){var l=letterCurrent(o);return l&&l.status==="in_review";}).length+'</span></button>':"")+
     '</div>';
@@ -1202,7 +1204,7 @@ function pageWaiting(){
   return h;
 }
 
-/* ── 14b. Page: Offer Letter Reviews (Lead TA, separate queue) ── */
+/* ── 14b. Letter reviews tab inside Approvals (OL-13). The old #/letter-reviews route redirects here. ── */
 var olTab="pending";
 function olPending(){ return OFFERS.filter(function(o){ var l=letterCurrent(o); return l&&l.status==="in_review"&&!l.reviewedBy; }); }
 function olReviewed(){ return OFFERS.filter(function(o){ var l=letterCurrent(o); return l&&l.reviewedBy; }); }
@@ -2855,7 +2857,7 @@ function approveLetterManual(o){
   var cmt=$("#letter-review-cmt"); var note=cmt?cmt.value.trim():null;
   l.reviewedBy=(PEOPLE[state.role]||PEOPLE.lead_ta).name; l.reviewedAt=nowISO(); l.reviewComment=note||null; l.manualApproved=true;
   aLog(o.id,"letter",l.id,"Letter approved by Admin TA (manual path)","OL-17 — download PDF, send in PandaDoc by hand, then send the OL email from the ATS");
-  notify("ta",o.id,"Letter approved (manual path) — "+o.id,"Download the PDF from Letter Reviews, send it in PandaDoc by hand, then use Send Offer Letter Email (OL-17).");
+  notify("ta",o.id,"Letter approved (manual path) — "+o.id,"Download the PDF from Approvals → Letter reviews, send it in PandaDoc by hand, then use Send Offer Letter Email (OL-17).");
   closeModal(); toast("Approved — use the manual path: Download PDF → PandaDoc by hand → OL email (OL-17).","ok"); refresh();
 }
 function manualOCEmailModal(o){
@@ -2863,7 +2865,7 @@ function manualOCEmailModal(o){
   openModal('<div class="m-h"><h3>'+ic("mail")+' Send Offer Letter email (OL-17)</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+
     '<div class="mini mb8">You have sent the approved PDF in PandaDoc by hand. Paste the PandaDoc document link — the ATS sends the predefined OL email with the link to the candidate, CC by grade tier.</div>'+
     field("PandaDoc link *",'<input class="input" id="mo-link" placeholder="https://app.pandadoc.com/p/…">')+
-    '<div class="alert info mt8" style="margin-bottom:0">'+ic("download")+'<div>Step 1 was <b>Download PDF</b> from Letter Reviews. Status will become <b>Sent (manual)</b> and Admin TA can keep updating it.</div></div>'+
+    '<div class="alert info mt8" style="margin-bottom:0">'+ic("download")+'<div>Step 1 was <b>Download PDF</b> from Approvals → Letter reviews. Status will become <b>Sent (manual)</b> and Admin TA can keep updating it.</div></div>'+
     '</div><div class="m-f"><button class="btn btn-ghost" data-action="close-modal">Cancel</button><button class="btn btn-primary" data-action="mo-send" data-id="'+o.id+'">'+ic("send")+' Send OL email</button></div>');
 }
 function manualOCEmailSend(el){
@@ -3417,7 +3419,7 @@ function render(){
   else if(key==="offer"&&r.sub==="edit") guard="offerNew";
   else if(key==="offer"&&r.sub==="letter") guard="offer";
   else if(key==="offer") guard="offer";
-  else guard={waiting:"waiting",letters:"letters",candidates:"candidates",candidate:"candidates",req:"req",requisitions:"req",admin:"admin",audit:"audit","letter-reviews":"letterReviews"}[key]||"offers";
+  else guard={waiting:"waiting",letters:"letters",candidates:"candidates",candidate:"candidates",req:"req",requisitions:"req",admin:"admin",audit:"audit","letter-reviews":"waiting"}[key]||"offers";
   if(!pageAllowed(guard)){
     $("#content").innerHTML='<div class="card"><div class="empty"><div class="big">🔒</div>This page is not available for '+esc(ROLE_LABEL[state.role])+'.<div class="mt8"><a class="btn btn-outline" href="'+defaultRoute()+'">Go to my default page</a></div></div></div>';
     return;
@@ -3427,7 +3429,7 @@ function render(){
     else if(key==="offer"&&r.sub==="edit"){ content=pageOfferNew({draft:r.arg}); }
     else if(key==="offers"){ content=pageOffers(); }
     else if(key==="waiting"){ content=pageWaiting(); }
-    else if(key==="letter-reviews"){ content=pageLetterReviews(); }
+    else if(key==="letter-reviews"){ waitTab="letters"; go("#/waiting"); return; }
     else if(key==="letters"){ content=pageLetters(); }
     else if(key==="candidates"){ content=pageCandidates(); }
     else if(key==="candidate"){ content=pageCandidate(r.arg); }
