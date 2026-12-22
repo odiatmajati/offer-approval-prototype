@@ -286,6 +286,13 @@ input[type=checkbox]{accent-color:var(--primary);width:15px;height:15px}
 .docsd[open] summary{border-bottom:1px solid var(--border);padding-bottom:8px;margin-bottom:8px}
 .docsd summary .chev{margin-left:auto;display:inline-flex;color:var(--muted);transition:transform .15s}
 .docsd[open] summary .chev{transform:rotate(90deg)}
+/* note 4: per-field required notices */
+.field.req-miss .input,.field.req-miss .textarea,.field.req-miss .select{border-color:var(--destructive);background:#fff5f4}
+.field.req-miss .label{color:var(--destructive)}
+.req-note{display:block;color:var(--destructive);font-size:11px;margin-top:3px;font-weight:500}
+.doc.req-miss{border-color:var(--destructive);background:#fff5f4}
+.doc.req-miss .nm{color:var(--destructive)}
+.int-row.req-miss .int-score{border-color:var(--destructive);background:#fff5f4}
 .sidecol{flex:.62;min-width:168px;max-width:200px}
 .maincol{flex:3;min-width:0}
 .cline{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px dashed #f0f1f3;font-size:12px}
@@ -1127,9 +1134,13 @@ function visibleOffers(){
 }
 function pageOffers(){
   var rows=visibleOffers();
-  var h='<div class="page-head"><div><h1>Offers</h1><div class="sub">All offers in one place — status, versions, approvals.'+prd("VS-02")+'</div></div>';
-  h+='<div class="actions">'+(state.role==="ta"?'<a class="btn btn-primary" href="#/offers/new">'+ic("plus")+' Create Offer</a>':"")+'</div></div>';
+  var h='<div class="page-head"><div><h1>Offers</h1><div class="sub">All offers in one place — status, versions, approvals.'+prd("VS-02")+'</div></div></div>';
   h+=salaryHiddenNote();
+  /* AP-02: surface open questions addressed to the TA — the answer lives on the offer detail */
+  if(state.role==="ta"){
+    var qOffers=OFFERS.filter(function(o){ var s2=openQuestion(o); return !!(s2&&s2.q.to==="ta"&&taOwns(o)); });
+    if(qOffers.length) h+='<div class="alert warn mb16">'+ic("help")+'<div><b>'+qOffers.length+' offer'+(qOffers.length===1?" has":"s have")+' a question waiting for your answer (AP-02).</b> Open the offer to reply — '+qOffers.map(function(o){return '<a href="#/offer/'+o.id+'">'+o.id+"</a>";}).join(", ")+'.</div></div>';
+  }
   h+='<div class="toolbar"><input class="input wide" placeholder="Search candidate or offer…" value="'+esc(listFilter.q)+'" data-input="filter-q">'+
      '<select class="select" data-change="filter-status"><option value="">All statuses</option>';
   ["Draft","In Approval","Approved","Cancelled","Letter In Review","Letter Sent","Letter Signed","Letter Void"].forEach(function(s){ h+='<option'+(listFilter.status===s?" selected":"")+'>'+s+'</option>'; });
@@ -1622,10 +1633,13 @@ function pageOfferBody(o,embedded){
       '<button class="btn btn-outline" data-action="verbal-negotiate" data-id="'+o.id+'">'+ic("refresh")+' Negotiating</button>'+
       '<button class="btn btn-danger" data-action="verbal-decline" data-id="'+o.id+'">'+ic("x")+' Declined</button></div></div></div>';
   }
-  if(taOwns(o)&&(o.verbal&&o.verbal.result==="Negotiating")&&!o.renegotiating){
+  if(taOwns(o)&&(o.verbal&&o.verbal.result==="Negotiating")&&!o.renegotiating&&!(o.verbal.resubmittedAt&&curVer(o).status==="In Approval")){
     h+='<div class="alert warn mb16">'+ic("refresh")+'<div><b>Candidate is negotiating.</b> Ask: '+idr(o.verbal.ask)+' vs approved max '+idr(curVer(o).offerMax)+'. '+prd("RV-02")+'</div>'+
       '<div class="flex mt8"><button class="btn btn-outline btn-sm" data-action="verbal-negotiate" data-id="'+o.id+'">Record negotiation</button>'+
       '<button class="btn btn-primary btn-sm" data-action="new-version" data-id="'+o.id+'">'+ic("plus")+' Create new version &amp; re-approve</button></div></div>';
+  }
+  if(taOwns(o)&&o.verbal&&o.verbal.resubmittedAt&&curVer(o).status==="In Approval"){
+    h+='<div class="alert ok mb16">'+ic("check")+'<div><b>New version &amp; re-approve submitted.</b> '+curVer(o).id+' (ask '+idr(o.verbal.ask)+') is waiting for approval — you will be notified when the approver decides. '+prd("RV-02","RV-03")+'</div></div>';
   }
   /* offer letter panel (Phase 2) */
   var latestL=letterCurrent(o);
@@ -1704,9 +1718,23 @@ function pageOfferBody(o,embedded){
       '<button class="btn btn-outline btn-sm" data-action="send-reminder" data-id="'+o.id+'">'+ic("send")+' Send reminder</button>'+
       '<span class="mini right">For TA &amp; Admin TA — the approver gets the "waiting for you" notification. '+prd("AP-03","AP-07")+'</span></div></div></div>';
   }
+  if(taOwns(o)&&o.status==="In Approval"){
+    h+='<div class="card"><div class="card-b"><div class="flex"><button class="btn btn-outline btn-sm" data-action="withdraw" data-id="'+o.id+'">'+ic("x")+' Cancel offer</button>'+
+      '<span class="mini right">Waiting for approval — cancel here if the candidate withdrew or the requisition changed. The Hiring ID is released and can be reserved again by a resubmitted offer.</span></div></div></div>';
+  }
   if(taOwns(o)&&o.status==="Approved"&&!(lastL&&lastL.status==="signed")&&!o.renegotiating){
-    h+='<div class="card"><div class="card-b"><div class="flex"><button class="btn btn-outline btn-sm" data-action="withdraw" data-id="'+o.id+'">'+ic("x")+' Withdraw offer</button>'+
+    h+='<div class="card"><div class="card-b"><div class="flex"><button class="btn btn-outline btn-sm" data-action="withdraw" data-id="'+o.id+'">'+ic("x")+' Cancel offer</button>'+
       '<button class="btn btn-ghost btn-sm" data-action="export-summary" data-id="'+o.id+'">'+ic("download")+' Export approval summary (PDF)</button> <span class="prdf">VS-05</span></div></div></div>';
+  }
+  if(taOwns(o)&&o.status==="Cancelled"&&o.cancelReason){
+    var rsOk=["Rejected by an approver","Withdrawn by TA","Withdrawn by the candidate","Hiring ID cancelled/On hold"].indexOf(o.cancelReason.option)>=0;
+    h+='<div class="card mb16" style="border-color:#fca5a5"><div class="card-h"><h3>'+ic("x")+' Offer cancelled</h3><span class="right mini">'+esc(o.cancelReason.option)+' · '+fmtDT(o.cancelReason.at)+' · by '+esc(o.cancelReason.by||"—")+'</span></div><div class="card-b">'+
+      (o.cancelReason.detail?'<div class="mini mb8"><b>Reason:</b> '+esc(o.cancelReason.detail)+'</div>':"")+
+      (o.cancelReason.option==="Rejected by an approver"?(o.rejectionResponse?'<div class="mini mb8"><b>Your response:</b> '+esc(o.rejectionResponse.text)+' <span class="mini muted">('+fmtDT(o.rejectionResponse.at)+')</span></div>':'<div class="field mb8"><span class="label">Your response to the rejection (saved on the record)</span><textarea class="textarea" id="rej-note" placeholder="e.g. Understood — a revised offer within the requested band will follow"></textarea><div class="mt8"><button class="btn btn-outline btn-sm" data-action="reject-response" data-id="'+o.id+'">Save response</button></div></div>'):"")+
+      (rsOk?'<div class="flex"><button class="btn btn-primary btn-sm" data-action="resubmit-offer" data-id="'+o.id+'">'+ic("plus")+' Resubmit offer (new offer, same candidate)</button><span class="mini">Opens the Submit Offer form prefilled from the last version — submitting creates a NEW offer; this cancelled one stays as the record.</span></div>'+
+        (o.resubmittedAs?'<div class="alert ok mt8" style="margin-bottom:0">'+ic("check")+'<div>Resubmitted as <a href="#/offer/'+o.resubmittedAs+'"><b>'+o.resubmittedAs+'</b></a>.</div></div>':"")
+       :'<div class="mini">'+(o.cancelReason.option==="Candidate declined the verbal offer"?"The candidate declined — resubmission to the same candidate is not available here; create a new offer from the requisition pipeline if they change their mind.":"The requisition is On Hold or Cancelled — resubmission is available once the requisition is active again.")+'</div>')+
+      '</div></div>';
   }
   h+='</div>';
   /* right column */
@@ -1742,7 +1770,7 @@ function pageOffer(id){
     return '<div class="empty">This offer is not visible to your role.'+(state.role!=="ta"&&state.role!=="lead_ta"&&state.role!=="admin"&&state.role!=="hop"&&state.role!=="hm"?" Only approvers in its chain see submitted offers read-only (VS-06) - drafts are hidden.":"")+' <span class="prdf">VS-06</span></div>';
   var c=CANDS[o.candidateId];
   var h='<div class="page-head"><button class="btn btn-ghost btn-sm" data-action="nav-back">'+ic("back")+' Back</button></div>';
-  h+='<div class="page-head"><div><h1>'+o.id+' <span style="font-weight:400;color:var(--muted)">· '+esc(c.pos)+'</span></h1>'+
+  h+='<div class="page-head"><div><h1>'+o.id+' <span style="font-weight:400;color:var(--muted)">· '+esc(c.name)+' · '+esc(c.pos)+'</span></h1>'+
     '<div class="sub flex">'+statusBadge(o.status)+(o.status==="Cancelled"&&o.cancelReason?'<span class="badge b-red">'+ic("x",10)+' '+esc(o.cancelReason.option)+(o.cancelReason.detail?" — "+esc(o.cancelReason.detail):"")+'</span>':"")+scenarioBadge(curVer(o).scenario)+flagChips(curVer(o))+(o.renegotiating?'<span class="badge b-purple">Renegotiating</span>':"")+'</div></div>'+
     '<div class="actions">'+(taOwns(o)&&curVer(o).chain.length?'<a class="btn btn-outline" href="#/req/'+o.reqId+'">'+ic("briefcase")+' Requisition</a>':"")+'</div></div>';
   h+=salaryHiddenNote();
@@ -1774,6 +1802,51 @@ function justifyVisibility(){
   var show=liveScenario==="comp_deviation"||liveScenario==="re_leveling";
   var fs=document.getElementById("fs-justification"); if(fs) fs.style.display=show?"":"none";
   var hint=document.getElementById("j-hint"); if(hint) hint.style.display=show?"none":"";
+}
+/* notes round — note 4: per-field required notices (marked on blur, all marked on a submit attempt) */
+function markReq(el,on,msg){ if(!el||!el.closest) return; var w=el.closest(".field"); if(!w) return;
+  if(on){ w.classList.add("req-miss"); if(!w.querySelector(".req-note")){ var n=document.createElement("span"); n.className="req-note"; n.textContent=msg||"Required"; w.appendChild(n); } }
+  else { w.classList.remove("req-miss"); var n=w.querySelector(".req-note"); if(n&&n.parentNode&&typeof n.parentNode.removeChild==="function") n.parentNode.removeChild(n); } }
+function markDocReq(row,on,msg){ if(!row||!row.classList) return;
+  if(on){ row.classList.add("req-miss"); if(!row.querySelector(".req-note")){ var n=document.createElement("span"); n.className="req-note"; n.textContent=msg||"Required"; row.appendChild(n); } }
+  else { row.classList.remove("req-miss"); var n=row.querySelector(".req-note"); if(n&&n.parentNode&&typeof n.parentNode.removeChild==="function") n.parentNode.removeChild(n); } }
+function updateReqNotices(f,all){
+  if(!f||!f.contractType||!f.offerMin) return;
+  function t(el){ return !!all||(el&&el.dataset&&el.dataset.touched==="1"); }
+  function tRow(row){ return !!all||(row&&row.dataset&&row.dataset.touched==="1"); }
+  var fre=FREELANCE_FAMILY.indexOf(f.contractType.value)>=0;
+  var type=f.offerType?f.offerType.value:"range";
+  var lo=parseMoney(f.offerMin?f.offerMin.value:""), hi=type==="single"?lo:parseMoney(f.offerMax?f.offerMax.value:"");
+  var lg=parseMoney(f.lastGross?f.lastGross.value:""), ln=parseMoney(f.lastNet?f.lastNet.value:"");
+  markReq(f.candidateType,t(f.candidateType)&&!f.candidateType.value);
+  markReq(f.targetJoin,t(f.targetJoin)&&!f.targetJoin.value);
+  markReq(f.lastGross,t(f.lastGross)&&!lg&&!ln,"Gross or net is required");
+  markReq(f.lastNet,t(f.lastNet)&&!lg&&!ln,"Gross or net is required");
+  markReq(f.offerMin,t(f.offerMin)&&!lo);
+  if(type!=="single") markReq(f.offerMax,t(f.offerMax)&&!hi);
+  markReq(f.assessed,t(f.assessed)&&!f.assessed.value);
+  var mStat=f.maritalStatus?f.maritalStatus.value:"Single";
+  if(mStat==="Married"||mStat==="Widow") markReq(f.kids,t(f.kids)&&(f.kids.value===""||isNaN(parseInt(f.kids.value,10))));
+  ["core","reason","workload","impact"].forEach(function(n){ markReq(f[n],t(f[n])&&!String(f[n].value||"").trim()); });
+  Array.prototype.forEach.call(f.querySelectorAll(".int-score"),function(inp){
+    var on=t(inp)&&String(inp.value||"").trim()==="";
+    var w=inp.closest(".int-row")||null;
+    if(w){ if(on){ w.classList.add("req-miss"); if(!w.querySelector(".req-note")){ var n=document.createElement("span"); n.className="req-note"; n.textContent="Score 0–10 required"; w.appendChild(n); } } else { w.classList.remove("req-miss"); var n2=w.querySelector(".req-note"); if(n2&&n2.parentNode&&typeof n2.parentNode.removeChild==="function") n2.parentNode.removeChild(n2); } }
+    else markReq(inp,on,"Score 0–10 required");
+  });
+  var refRow=f.querySelector('.doc[data-doc="refcheck"]');
+  if(refRow&&!fre){
+    var rs=refRow.querySelector(".doc-reason");
+    var ok=refRow.dataset.hasfile==="1"||(rs&&String(rs.value||"").trim()!=="")||(f.refcheckPassed&&f.refcheckPassed.checked);
+    markDocReq(refRow,tRow(refRow)&&!ok,"Ref check passed or file/reason required");
+  }
+  ["ktp"].concat(fre?[]:["refcheck"]).forEach(function(k){
+    var row=f.querySelector('.doc[data-doc="'+k+'"]'); if(!row) return;
+    var need=row.dataset.required==="1", has=row.dataset.hasfile==="1", rs2=row.querySelector(".doc-reason");
+    markDocReq(row,tRow(row)&&need&&!has&&!(rs2&&String(rs2.value||"").trim()!==""),"File or reason required");
+  });
+  var dev=(typeof liveScenario!=="undefined")&&(liveScenario==="comp_deviation"||liveScenario==="re_leveling");
+  ["j-assessment","j-recommendation"].forEach(function(n){ markReq(f[n],dev&&t(f[n])&&!String(f[n].value||"").trim()); });
 }
 function livePanel(f,cid){
   var c=CANDS[cid], req=REQS[c.reqId];
@@ -1837,6 +1910,9 @@ function pageOfferNew(qs){
   /* Draft mode (item 1): #/offer/<id>/edit — the same form, prefilled from the saved draft. */
   var draft=qs.draft?findOffer(qs.draft):null;
   if(draft&&(draft.status!=="Draft"||!taOwns(draft))) draft=null;
+  /* Resubmit after cancellation (notes round): prefill from the cancelled offer's last version; submit creates a NEW offer. */
+  var resub=qs.resubmit?findOffer(qs.resubmit):null;
+  if(resub&&(resub.status!=="Cancelled"||!taOwns(resub))) resub=null;
   var cid=draft?draft.candidateId:(qs.c||"cand_eko"), c=CANDS[cid], req=REQS[c.reqId];
   if(c.stage!=="Offer"){
     return '<div class="page-head"><a class="btn btn-ghost btn-sm" href="#/req/'+req.id+'">'+ic("back")+' '+req.id+'</a></div>'+
@@ -1844,26 +1920,27 @@ function pageOfferNew(qs){
       '<div class="mini mt8">Only candidates moved to the <b>Offer</b> stage in the requisition pipeline can enter the offering page. Move the candidate first, then use <b>Submit Offer</b>. '+prd("OA-01")+'</div>'+
       '<div class="mt16"><a class="btn btn-primary" href="#/req/'+req.id+'">'+ic("briefcase")+' Open '+req.id+' pipeline</a></div></div></div>';
   }
-  var vD=draft?curVer(draft):null;
+  var vD=draft?curVer(draft):(resub?curVer(resub):null);
   function sv(name,def){ return esc(vD&&vD[name]!=null&&vD[name]!==""?vD[name]:(def==null?"":def)); }
   function sn(name,def){ return (vD&&vD[name]!=null&&vD[name]!=="")?vD[name]:(def==null?"":def); }
   var h='<div class="page-head"><a class="btn btn-ghost btn-sm" href="#/candidate/'+cid+'">'+ic("back")+' '+esc(c.name)+'</a></div>'+
-    '<div class="page-head"><div><h1>'+(draft?"Edit Draft Offer — "+draft.id:"Create Offer")+'</h1><div class="sub">Offer request for <b>'+esc(c.name)+'</b> — '+esc(c.pos)+' · '+req.id+'. Prefilled from the ATS. '+prd("OA-01","OA-02")+
-    (draft?' <span class="badge b-gray">Draft — only you can see this</span> '+prd("OA-09"):"")+'</div></div></div>';
+    '<div class="page-head"><div><h1>'+(draft?"Edit Draft Offer — "+draft.id:(resub?"Resubmit Offer — after "+resub.id+" (Cancelled)":"Create Offer"))+'</h1><div class="sub">Offer request for <b>'+esc(c.name)+'</b> — '+esc(c.pos)+' · '+req.id+'. Prefilled from the ATS. '+prd("OA-01","OA-02")+
+    (draft?' <span class="badge b-gray">Draft — only you can see this</span> '+prd("OA-09"):"")+
+    (resub?' <span class="badge b-red">Resubmitting after '+resub.id+' — '+esc(resub.cancelReason.option)+'</span><div class="mini mt8">Submitting creates a <b>new offer</b> with a new offer number; '+resub.id+' stays Cancelled as the record.</div>':"")+'</div></div></div>';
   var ctSel=vD?vD.contractType:"PKWTT";
   var single=vD&&vD.offerMin!=null&&vD.offerMax!=null&&vD.offerMin===vD.offerMax;
   var esopOn=vD&&vD.esop&&vD.esop.on, signOnOn=vD&&vD.signOn&&vD.signOn.on;
-  h+='<form id="offer-form" data-live="1" data-cand="'+cid+'"'+(draft?' data-draft="'+draft.id+'"':"")+'>';
+  h+='<form id="offer-form" data-live="1" data-cand="'+cid+'"'+(draft?' data-draft="'+draft.id+'"':"")+'>'+(resub?'<input type="hidden" name="resubmitOf" value="'+resub.id+'">':"");
   h+='<div class="grid2-1"><div>';
   var candNameVal=(vD&&vD.candName)?vD.candName:c.name;
-  var selHirId=draft?draft.hir:c.hir;
+  var selHirId=draft?draft.hir:(resub?resub.hir:c.hir);
   var selHirObj=req.hiringIds.filter(function(x){return x.id===selHirId;})[0]||req.hiringIds.filter(function(x){return x.status==="Open";})[0]||req.hiringIds[0]||{};
   var posVal=selHirObj.roleTitle||req.title;
   var maritalVal=(vD&&vD.maritalStatus)?vD.maritalStatus:"Single";
   var kidsShow=(maritalVal==="Married"||maritalVal==="Widow");
   var kidsVal=(vD&&vD.kids!=null)?vD.kids:"";
   h+='<fieldset><legend>A · Candidate &amp; Position</legend><div class="frow3">'+
-    field("Hiring ID "+prd("OA-01"),'<select class="select" name="hir" id="f-hir">'+req.hiringIds.filter(function(x){return x.status==="Open"||(draft&&x.id===draft.hir);}).map(function(x){ return '<option data-title="'+esc(x.roleTitle||req.title)+'" data-req="'+esc(req.id)+'" data-fn="'+esc(req.fn||"")+'" value="'+x.id+'"'+(x.id===selHirId?" selected":"")+'>'+x.id+' ('+x.status+')</option>'; }).join("")+'</select>')+
+    field("Hiring ID "+prd("OA-01"),'<select class="select" name="hir" id="f-hir">'+req.hiringIds.filter(function(x){return x.status==="Open"||(draft&&x.id===draft.hir)||(resub&&x.id===resub.hir);}).map(function(x){ return '<option data-title="'+esc(x.roleTitle||req.title)+'" data-req="'+esc(req.id)+'" data-fn="'+esc(req.fn||"")+'" value="'+x.id+'"'+(x.id===selHirId?" selected":"")+'>'+x.id+' ('+x.status+')</option>'; }).join("")+'</select>')+
     field("Contract type",'<select class="select" name="contractType">'+CONTRACT_TYPES.map(function(t){return '<option'+(t===ctSel?" selected":"")+'>'+t+'</option>';}).join("")+'</select>')+
     field("Work location",'<input class="input" name="location" value="'+esc(req.loc)+'" readonly>')+'</div>'+
     '<div class="frow3">'+
@@ -1893,7 +1970,7 @@ function pageOfferNew(qs){
       var sc=(savedIntScores&&savedIntScores[r.key]!=null)?savedIntScores[r.key]:r.score;
       if(sc!=null&&isFinite(sc)) ivVals.push(Number(sc));
       return '<div class="int-row">'+
-        '<div class="int-info"><div class="flex" style="gap:8px;flex-wrap:wrap"><b>'+esc(r.label)+'</b><span class="mini muted">'+esc(r.who)+(r.date?' · '+fmtD(r.date):"")+'</span>'+(r.fromNote?'<span class="badge b-green" style="font-size:9px">from notes</span>':'<span class="badge b-gray" style="font-size:9px">from scorecard</span>')+'</div>'+
+        '<div class="int-info"><div class="flex" style="gap:8px;flex-wrap:wrap"><b>'+esc(r.label)+'</b>'+(r.date?'<span class="mini muted">'+fmtD(r.date)+'</span>':"")+(r.fromNote?'<span class="badge b-green" style="font-size:9px">from notes</span>':'<span class="badge b-gray" style="font-size:9px">from scorecard</span>')+'</div>'+
         '<div class="mini muted" style="margin-top:3px">'+(r.note?'“'+esc(r.note)+'”':"No interview note on record")+'</div></div>'+
         '<div class="int-score-wrap"><input class="input int-score" type="number" step="0.1" min="0" max="10" data-int="'+r.key+'"'+(r.key==="hr"?' name="hrScore"':"")+' value="'+(sc!=null?sc:"")+'" placeholder="0–10"><span class="mini muted">/ 10</span></div>'+
       '</div>';
@@ -2412,7 +2489,7 @@ function openModal(html,wide){ $("#modal-root").innerHTML='<div class="overlay" 
 function closeModal(){ $("#modal-root").innerHTML=""; }
 function helpModal(){
   var rows=[
-    ["Rani Wijaya — Talent Partner","Open a <b>Requisition</b> → pipeline → move candidate to <b>Offer</b> → <b>Submit Offer</b> (one offer per Hiring ID; confirm the reference check PASSED (not required for Freelance/Intern); only reference check PDF + KTP are required docs; candidate type is required). Drafts can be saved empty and <b>continued later</b> (Edit draft / Continue draft). On approved offers, record verbal, then <b>Create Offer Letter</b> → fill manual fields (N-1 is blank by default) → generate PDF → <b>Submit for Admin TA review</b>. After signing: renegotiation before first day (within the approved offer range → no re-approval; above it → full re-approval; the old signed letter becomes <b>Void (Replaced)</b> when the new letter is sent — the Hiring ID stays Filled and its open date is not reset), cancel join, or <b>No-show</b> if the first day passed (PandaDoc is voided, the Hiring ID is released, and its open date resets to the event date). On a <b>Legacy (migration)</b> requisition (separate flag), Move stage → Hired is allowed for candidates already hired before the ATS: reason required, linked Hiring ID must be free and is marked Filled (requisition flips to Filled when no unfilled Hiring IDs remain), no offer letter and no People Ops notification."],
+    ["Rani Wijaya — Talent Partner","Open a <b>Requisition</b> → pipeline → move candidate to <b>Offer</b> → <b>Submit Offer</b> (one offer per Hiring ID; confirm the reference check PASSED (not required for Freelance/Intern); only reference check PDF + KTP are required docs; candidate type is required). Drafts can be saved empty and <b>continued later</b> (Edit draft / Continue draft). On approved offers, record verbal, then <b>Create Offer Letter</b> → fill manual fields (N-1 is blank by default) → generate PDF → <b>Submit for Admin TA review</b>. After signing: renegotiation before first day (within the approved offer range → no re-approval; above it → full re-approval; the old signed letter becomes <b>Void (Replaced)</b> when the new letter is sent — the Hiring ID stays Filled and its open date is not reset), cancel join, or <b>No-show</b> if the first day passed (PandaDoc is voided, the Hiring ID is released, and its open date resets to the event date). On a <b>Legacy (migration)</b> requisition (separate flag), Move stage → Hired is allowed for candidates already hired before the ATS: reason required, linked Hiring ID must be free and is marked Filled (requisition flips to Filled when no unfilled Hiring IDs remain), no offer letter and no People Ops notification. Offers you <b>Cancel</b> (Cancel offer — reason + note) or that an approver <b>rejects</b> stay as a record: open the cancelled offer to write your response (rejections) and use <b>Resubmit offer</b> — a new offer prefilled from the last version."],
     ["Maya Anggraini — Sr. Lead TA","<b>Approvals</b> → <i>Waiting for me</i> → approve or request changes on OFR-0093 (moves to <i>Approved by me</i>, not removed). She is also <b>Admin TA</b>: <b>Approvals → Letter reviews tab</b> → review draft OLs → <b>Approve &amp; send</b>, <b>Approve → manual send (OL-17)</b>, or <b>Request changes</b>."],
     ["Kevin Halim — Sr. Lead PGX","<b>Offers</b> shows submitted offers read-only (drafts hidden); he can act only when an offer reaches his step (VS-06). Approve OFR-0093 (next step), OFR-0094 (freelance), OFR-0097 (E1), OFR-0098 (internship — first step)."],
     ["Sarah Lim — People Partner","<b>Confirms</b> the <b>Role Re-leveling</b> level change (OFR-0092) — she inputs the new role title + grade (this is a confirmation, not an approval). Sees submitted D-tier offers in her function read-only (VS-06). Can see SS Code data for her own functions."],
@@ -2523,6 +2600,7 @@ function submitOffer(cid,asDraft,draftId){
   var f=$("#offer-form"); var c=CANDS[cid], req=REQS[c.reqId];
   var draft=draftId?findOffer(draftId):null;
   if(draft&&(draft.status!=="Draft"||!taOwns(draft))) draft=null;
+  var resubOf=(f.resubmitOf&&f.resubmitOf.value)?String(f.resubmitOf.value):null;
   var lo=parseMoney(f.offerMin.value), hi=parseMoney(f.offerMax.value);
   var type=f.offerType.value;
   if(type==="single"){ hi=lo; }
@@ -2600,6 +2678,8 @@ function submitOffer(cid,asDraft,draftId){
   if(warns.length) warns.forEach(function(w){ toast(w,"warn"); });
   var errBox=$("#form-errors");
   if(errs.length){ errBox.innerHTML='<div class="alert err mb16">'+ic("alert")+'<div><b>Fix before submitting:</b><ul style="margin:4px 0 0 18px">'+errs.map(function(e){return "<li>"+esc(e)+"</li>";}).join("")+'</ul></div></div>';
+    updateReqNotices(f,true);
+    var firstMiss=f.querySelector(".req-miss"); if(firstMiss&&typeof firstMiss.scrollIntoView==="function") firstMiss.scrollIntoView({block:"center",behavior:"smooth"});
     return false;
   } else errBox.innerHTML="";
   if(newName&&newName!==c.name){ var oldNm=c.name; c.name=newName; (req.hiringIds||[]).forEach(function(h){ if(h.candidate===oldNm) h.candidate=newName; }); }
@@ -2635,6 +2715,14 @@ function submitOffer(cid,asDraft,draftId){
   }
   OFFERS.unshift(o);
   if(!asDraft){ reserveHiring(o); }
+  if(!asDraft&&resubOf){
+    var src=findOffer(resubOf);
+    if(src&&src.status==="Cancelled"&&taOwns(src)){
+      o.resubmitOf=resubOf; src.resubmittedAs=oid;
+      aLog(resubOf,"offer",resubOf,"Resubmitted as "+oid,"new offer created after cancellation — the cancelled offer stays as the record");
+      aLog(oid,"offer",oid,"Resubmitted after "+resubOf,"prefilled from "+((src.versions[src.versions.length-1]||{}).id||"the last version"));
+    }
+  }
   aLog(o.id,"offer",o.id,asDraft?"Draft created":"Offer submitted",(v.scenario?String(v.scenario).replace("_"," "):"")+" · "+v.contractType);
   if(!asDraft){
     var p3=pendingStep(o);
@@ -2716,6 +2804,7 @@ function createNewVersion(o,ask){
   v.chain=chainFor(v,o);
   if(v.chain[0]) v.chain[0].pendingSince=nowISO();
   o.versions.push(v); o.status="In Approval";
+  if(o.verbal) o.verbal.resubmittedAt=nowISO();
   aLog(o.id,"version",v.id,"New version created","V"+v.no+": "+idr(ask)+" — scenario recalculated ("+v.scenario.replace("_"," ")+")");
   var p=pendingStep(o); if(p) notify(p.role,o.id,"Re-approval needed — "+o.id,"New version V"+v.no+" — "+CANDS[o.candidateId].name);
   toast("V"+v.no+" created — routed to the right approvers (RV-03).","ok");
@@ -3248,22 +3337,22 @@ var ACTIONS={
   "close-modal-nav":function(){ closeModal(); },
   "verbal-accept":function(el){ var o=findOffer(el.dataset.id); if(!o) return;
     openModal('<div class="m-h"><h3>Verbal offer — accepted</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+
-      field("Final number (within approved range "+idr(curVer(o).offerMin)+" – "+idr(curVer(o).offerMax)+")",'<input class="input" id="vb-final" type="number" value="'+curVer(o).offerMax+'">')+
+      field("Final number (within approved range "+idr(curVer(o).offerMin)+" – "+idr(curVer(o).offerMax)+")",'<input class="input money" id="vb-final" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(curVer(o).offerMax)+'">')+
       '</div><div class="m-f"><button class="btn btn-ghost" data-action="close-modal">Cancel</button><button class="btn btn-success" data-action="verbal-accept-save" data-id="'+o.id+'">'+ic("check")+' Record accepted</button></div>'); },
   "verbal-accept-save":function(el){ var o=findOffer(el.dataset.id); if(!o) return;
-    var v=parseInt($("#vb-final").value,10); var vv=curVer(o);
+    var v=parseMoney($("#vb-final").value); var vv=curVer(o);
     if(v<vv.offerMin||v>vv.offerMax){ toast("Final must be inside the approved range — otherwise use Negotiating.","err"); return; }
     closeModal(); recordVerbal(o,"Accepted",v); },
   "verbal-negotiate":function(el){ var o=findOffer(el.dataset.id); if(!o) return;
     openModal('<div class="m-h"><h3>Verbal offer — negotiating</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+
-      field("Candidate ask",'<input class="input" id="vb-ask" type="number" value="'+(o.verbal&&o.verbal.ask?o.verbal.ask:"")+'" placeholder="e.g. 10400000">')+
+      field("Candidate ask",'<input class="input money" id="vb-ask" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(o.verbal&&o.verbal.ask)+"\" placeholder=\"e.g. 10.400.000\">")+
       field("Competing / counter offer (optional)",'<input class="input" id="vb-counter" placeholder="e.g. competitor offer — PT X" value="'+esc(o.verbal&&o.verbal.counter||"")+'">')+
-      field("Competing / counter amount (optional)",'<input class="input" id="vb-counter-amt" type="number" placeholder="e.g. 10500000" value="'+(o.verbal&&o.verbal.counterAmount||"")+'">')+
+      field("Competing / counter amount (optional)",'<input class="input money" id="vb-counter-amt" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 10.500.000" value="'+fmtMoneyInput(o.verbal&&o.verbal.counterAmount||"")+'">')+
       '<div class="mini">Within the approved OFFER range ('+idr(curVer(o).offerMin)+' – '+idr(curVer(o).offerMax)+') → final set directly. Above it → a new version and re-approval are required. Kept for future budget reviews (RV-01). '+prd("RV-02")+'</div>'+
       '</div><div class="m-f"><button class="btn btn-ghost" data-action="close-modal">Cancel</button><button class="btn btn-primary" data-action="verbal-neg-save" data-id="'+o.id+'">Record ask</button></div>'); },
-  "verbal-neg-save":function(el){ var o=findOffer(el.dataset.id); var ask=parseInt($("#vb-ask").value,10);
+  "verbal-neg-save":function(el){ var o=findOffer(el.dataset.id); var ask=parseMoney($("#vb-ask").value);
     if(!ask){ toast("Enter the candidate's ask.","err"); return; }
-    var counter=$("#vb-counter").value.trim(), counterAmount=parseInt($("#vb-counter-amt").value,10)||null;
+    var counter=$("#vb-counter").value.trim(), counterAmount=parseMoney($("#vb-counter-amt").value)||null;
     closeModal(); recordVerbal(o,"Negotiating",ask,null,{counter:counter||null,counterAmount:counterAmount}); },
   "verbal-decline":function(el){ var o=findOffer(el.dataset.id); if(!o) return;
     openModal('<div class="m-h"><h3>Verbal offer — declined</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+
@@ -3274,10 +3363,10 @@ var ACTIONS={
   "new-version":function(el){ var o=findOffer(el.dataset.id); if(o&&o.verbal&&o.verbal.ask){ createNewVersion(o,o.verbal.ask); } },
   "resolve-changes":function(el){ var o=findOffer(el.dataset.id); if(!o) return;
     openModal('<div class="m-h"><h3>Update &amp; resubmit</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+
-      field("Revised offer number",'<input class="input" id="rc-num" type="number" value="'+curVer(o).offerMax+'">')+
+      field("Revised offer number",'<input class="input money" id="rc-num" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(curVer(o).offerMax)+'">')+
       field("Note",'<input class="input" id="rc-note" placeholder="What changed and why">')+
       '</div><div class="m-f"><button class="btn btn-ghost" data-action="close-modal">Cancel</button><button class="btn btn-primary" data-action="rc-save" data-id="'+o.id+'">Resubmit</button></div>'); },
-  "rc-save":function(el){ var o=findOffer(el.dataset.id); var n=parseInt($("#rc-num").value,10); var note=$("#rc-note").value;
+  "rc-save":function(el){ var o=findOffer(el.dataset.id); var n=parseMoney($("#rc-num").value); var note=$("#rc-note").value;
     var v=curVer(o); v.offerMin=n; v.offerMax=n; v.status="In Approval"; v.changeRequest=null;
     v.chain=chainFor(v,o);
     if(v.chain.length){ v.chain[0].status="pending"; v.chain[0].pendingSince=nowISO(); }
@@ -3289,13 +3378,13 @@ var ACTIONS={
     var reasons=["Candidate received another offer","Retained by current company","Counter-offer / negotiation","Other"];
     openModal('<div class="m-h"><h3>'+ic("refresh")+' Re-open offer for renegotiation</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+
       field("Reason (required)",'<select class="select" id="ro-reason">'+reasons.map(function(x){return '<option>'+x+'</option>';}).join("")+'</select>')+
-      field("New offer amount",'<input class="input" id="ro-num" type="number" value="'+v.offerMax+'">')+
+      field("New offer amount",'<input class="input money" id="ro-num" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(v.offerMax)+'">')+
       field("Assessed grade",'<select class="select" id="ro-assessed">'+GRADES.map(function(g){return '<option'+(g===v.assessed?" selected":"")+'>'+g+'</option>';}).join("")+'</select>')+
       field("Contract type change?",'<select class="select" id="ro-ct"><option value="no">No — same contract type ('+esc(v.contractType)+')</option><option value="yes">Yes — changed</option></select>')+
       field("ESOP / sign-on bonus change?",'<select class="select" id="ro-esop"><option value="no">No</option><option value="yes">Yes — changed</option></select>')+
       '<div class="mini">Approved OFFER range: '+idr(v.offerMin)+' – '+idr(v.offerMax)+' (not the requisition budget). Within the approved offer range → <b>no re-approval</b>: the final is set and a revised OL is created directly. Outside the range but within the requisition budget and the same grade tier → <b>light re-approval</b> (Sr. Lead PGX → Function Head) + FYI. Above the requisition budget, a different grade tier, or a change in contract type / ESOP / sign-on → new version + <b>full re-approval</b>. Candidate stays Hired. '+prd("RV-07")+'</div>'+
       '</div><div class="m-f"><button class="btn btn-ghost" data-action="close-modal">Cancel</button><button class="btn btn-primary" data-action="reopen-save" data-id="'+o.id+'">Re-open</button></div>'); },
-  "reopen-save":function(el){ var o=findOffer(el.dataset.id); var reason=$("#ro-reason").value; var num=parseInt($("#ro-num").value,10); var assessed=$("#ro-assessed").value;
+  "reopen-save":function(el){ var o=findOffer(el.dataset.id); var reason=$("#ro-reason").value; var num=parseMoney($("#ro-num").value); var assessed=$("#ro-assessed").value;
     var ctChange=$("#ro-ct").value==="yes", esopChange=$("#ro-esop").value==="yes";
     if(!num){ toast("New offer amount is required.","err"); return; } closeModal(); reopenOffer(o,reason,num,assessed,ctChange,esopChange); },
   "mark-signed":function(el){ var o=findOffer(el.dataset.id); if(!o) return; var l=letterCurrent(o);
@@ -3380,9 +3469,22 @@ var ACTIONS={
       '<div class="m-f"><button class="btn btn-ghost" data-action="close-modal">Cancel</button><button class="btn btn-danger" data-action="no-show-save" data-id="'+o.id+'">Record No-show</button></div>'); },
   "no-show-save":function(el){ var o=findOffer(el.dataset.id); var why=$("#ns-reason")?$("#ns-reason").value.trim():""; closeModal(); recordNoShow(o,why); },
   "withdraw":function(el){ var o=findOffer(el.dataset.id); if(!o) return;
-    cancelOffer(o,"Withdrawn by TA",null);
-    aLog(o.id,"hiring",o.hir,"Hiring ID released","offer withdrawn — no open-date reset (RV-06)");
-    refresh(); },
+    var opts=["Withdrawn by TA","Withdrawn by the candidate","Hiring ID cancelled/On hold"];
+    openModal('<div class="m-h"><h3>'+ic("x")+' Cancel offer — '+o.id+'</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+
+      field("Reason",'<select class="select" id="wd-reason">'+opts.map(function(r){return "<option>"+r+"</option>";}).join("")+'</select>')+
+      field("Note (optional)",'<textarea class="textarea" id="wd-detail" placeholder="e.g. candidate withdrew during the offering process"></textarea>')+
+      '<div class="mini">The offer becomes <b>Cancelled</b> and stays as a record; the Hiring ID is released (open date NOT reset before any letter, RV-06) and can be reserved again by a resubmitted offer.</div>'+
+      '</div><div class="m-f"><button class="btn btn-ghost" data-action="close-modal">Cancel</button><button class="btn btn-danger" data-action="withdraw-save" data-id="'+o.id+'">Cancel offer</button></div>'); },
+  "withdraw-save":function(el){ var o=findOffer(el.dataset.id); if(!o) return;
+    var r=$("#wd-reason").value||"Withdrawn by TA"; var d=$("#wd-detail")?$("#wd-detail").value.trim():"";
+    closeModal(); cancelOffer(o,r,d||null); refresh(); },
+  "reject-response":function(el){ var o=findOffer(el.dataset.id); if(!o) return;
+    var t=$("#rej-note")?$("#rej-note").value.trim():"";
+    if(!t){ toast("Write your response first.","err"); return; }
+    o.rejectionResponse={text:t,at:nowISO(),by:(PEOPLE[state.role]||{}).name||"TA"};
+    aLog(o.id,"offer",o.id,"TA response to rejection",t);
+    toast("Response saved on the offer record.","ok"); refresh(); },
+  "resubmit-offer":function(el){ var o=findOffer(el.dataset.id); if(!o) return; go("#/offers/new?c="+o.candidateId+"&resubmit="+o.id); },
   "export-summary":function(el){ toast("Approval summary exported as PDF (simulated). VS-05.","ok"); },
   "download-sim":function(){ toast("Downloaded (simulated).","ok"); },
   "open-doc":function(el){ var o=el.dataset.offer?findOffer(el.dataset.offer):null; var c=CANDS[el.dataset.cand]||(o?CANDS[o.candidateId]:null);
@@ -3537,15 +3639,15 @@ var ACTIONS={
    aLog(null,"mapping",el.dataset.fn,"Function Setup updated",m.fh+" / "+m.clevel+" / "+m.pp); closeModal(); toast("Function Setup updated.","ok"); refresh(); },
   "edit-salary":function(){ openModal('<div class="m-h"><h3>Edit grade band</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+
     field("SS Code / Grade",'<div class="frow"><select class="select" id="sb-ss">'+Object.keys(SS_CODES).map(function(s){return "<option>"+s+"</option>";}).join("")+'</select><select class="select" id="sb-gr">'+GRADES.map(function(g){return "<option>"+g+"</option>";}).join("")+'</select></div>')+
-    field("Min / Max gross",'<div class="frow"><input class="input" id="sb-min" type="number" value="7400000"><input class="input" id="sb-max" type="number" value="10000000"></div>')+
+    field("Min / Max gross",'<div class="frow"><input class="input money" id="sb-min" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(7400000)+'"><input class="input money" id="sb-max" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(10000000)+'"></div>')+
     '<div class="mini">Effective date + change history required (OD owns this data). '+prd("§9")+'</div></div><div class="m-f"><button class="btn btn-ghost" data-action="close-modal">Cancel</button><button class="btn btn-primary" data-action="edit-salary-save">Save</button></div>'); },
-  "edit-salary-save":function(){ var ss=$("#sb-ss").value, g=$("#sb-gr").value, mn=parseInt($("#sb-min").value,10), mx=parseInt($("#sb-max").value,10);
+  "edit-salary-save":function(){ var ss=$("#sb-ss").value, g=$("#sb-gr").value, mn=parseMoney($("#sb-min").value), mx=parseMoney($("#sb-max").value);
     var s=SS_CODES[ss]; if(s.ranges[g]){ s.ranges[g]={min:mn,max:mx}; s.effective=todayISO(); aLog(null,"salary",ss+"·"+g,"Grade band updated",idr(mn)+" – "+idr(mx)); closeModal(); toast("Band updated with change history.","ok"); refresh(); } else { toast("Grade not present in this SS Code — add via data import.","err"); } },
   "edit-minwage":function(el){ var m=MIN_WAGE.find(function(x){return x.location===el.dataset.loc;});
     openModal('<div class="m-h"><h3>Minimum wage — '+esc(m.location)+'</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+
-    field("Amount (2026)",'<input class="input" type="number" id="mw-am" value="'+m.amount+'">')+
+    field("Amount (2026)",'<input class="input money" type="text" inputmode="numeric" autocomplete="off" id="mw-am" value="'+fmtMoneyInput(m.amount)+'">')+
     '<div class="mini">Updated yearly by People Ops; TA can update too. '+prd("§9")+'</div></div><div class="m-f"><button class="btn btn-ghost" data-action="close-modal">Cancel</button><button class="btn btn-primary" data-action="edit-minwage-save" data-loc="'+esc(m.location)+'">Save</button></div>'); },
-  "edit-minwage-save":function(el){ var m=MIN_WAGE.find(function(x){return x.location===el.dataset.loc;}); m.amount=parseInt($("#mw-am").value,10)||m.amount;
+  "edit-minwage-save":function(el){ var m=MIN_WAGE.find(function(x){return x.location===el.dataset.loc;}); m.amount=parseMoney($("#mw-am").value)||m.amount;
     aLog(null,"minimumwage",m.location,"Minimum wage updated",idr(m.amount)+" ("+m.year+")"); closeModal(); toast("Minimum wage updated.","ok"); refresh(); }
 };
 
@@ -3693,7 +3795,15 @@ function offerFormLive(f){
   var panel=$("#live-panel");
   if(panel) panel.innerHTML=livePanel(f,f.dataset.cand);
   justifyVisibility();
+  updateReqNotices(f,false);
 }
+document.addEventListener("focusout",function(e){
+  var t=e.target; if(!t||!t.closest) return;
+  var f=t.closest("form#offer-form"); if(!f) return;
+  var ctrl=t.closest("input,select,textarea")||t; if(ctrl&&ctrl.dataset) ctrl.dataset.touched="1";
+  var row=t.closest(".doc"); if(row&&row.dataset) row.dataset.touched="1";
+  updateReqNotices(f,false);
+});
 document.addEventListener("input",function(e){
   var t=e.target;
   if(t&&t.classList&&t.classList.contains("money")) formatMoneyField(t);
