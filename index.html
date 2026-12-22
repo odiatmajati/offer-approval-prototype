@@ -3360,7 +3360,7 @@ var ACTIONS={
       '<div class="mini">The offer ends as <b>Cancelled (Candidate rejected)</b>; the Hiring ID is released — its open date is NOT reset before any letter (RV-06). '+prd("RV-06")+'</div>'+
       '</div><div class="m-f"><button class="btn btn-ghost" data-action="close-modal">Cancel</button><button class="btn btn-danger" data-action="verbal-dec-save" data-id="'+o.id+'">Record declined</button></div>'); },
   "verbal-dec-save":function(el){ var o=findOffer(el.dataset.id); var r=$("#vb-reason").value; closeModal(); recordVerbal(o,"Declined",null,r); },
-  "new-version":function(el){ var o=findOffer(el.dataset.id); if(o&&o.verbal&&o.verbal.ask){ createNewVersion(o,o.verbal.ask); } },
+  "new-version":function(el){ var o=findOffer(el.dataset.id); if(o&&o.verbal&&o.verbal.ask){ createNewVersion(o,o.verbal.ask); refresh(); } },
   "resolve-changes":function(el){ var o=findOffer(el.dataset.id); if(!o) return;
     openModal('<div class="m-h"><h3>Update &amp; resubmit</h3><button class="btn btn-ghost btn-sm" data-action="close-modal">'+ic("x")+'</button></div><div class="m-b">'+
       field("Revised offer number",'<input class="input money" id="rc-num" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(curVer(o).offerMax)+'">')+
