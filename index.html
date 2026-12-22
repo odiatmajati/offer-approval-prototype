@@ -1817,11 +1817,15 @@ function updateReqNotices(f,all){
   var fre=FREELANCE_FAMILY.indexOf(f.contractType.value)>=0;
   var type=f.offerType?f.offerType.value:"range";
   var lo=parseMoney(f.offerMin?f.offerMin.value:""), hi=type==="single"?lo:parseMoney(f.offerMax?f.offerMax.value:"");
-  var lg=parseMoney(f.lastGross?f.lastGross.value:""), ln=parseMoney(f.lastNet?f.lastNet.value:"");
+  var lg=parseMoney(f.lastGross?f.lastGross.value:""), exp=parseMoney(f.expectedGross&&f.expectedGross.value);
   markReq(f.candidateType,t(f.candidateType)&&!f.candidateType.value);
   markReq(f.targetJoin,t(f.targetJoin)&&!f.targetJoin.value);
-  markReq(f.lastGross,t(f.lastGross)&&!lg&&!ln,"Gross or net is required");
-  markReq(f.lastNet,t(f.lastNet)&&!lg&&!ln,"Gross or net is required");
+  markReq(f.lastGross,t(f.lastGross)&&!lg);
+  markReq(f.expectedGross,t(f.expectedGross)&&!exp);
+  var esopYes=f.esopOn&&f.esopOn.value==="yes"&&!fre;
+  markReq(f.esopAmount,esopYes&&t(f.esopAmount)&&!parseMoney(f.esopAmount&&f.esopAmount.value),"Required when ESOP = Yes");
+  var signYes=f.signOnOn&&f.signOnOn.value==="yes"&&!fre;
+  markReq(f.signOnAmount,signYes&&t(f.signOnAmount)&&!parseMoney(f.signOnAmount&&f.signOnAmount.value),"Required when the sign-in bonus = Yes");
   markReq(f.offerMin,t(f.offerMin)&&!lo);
   if(type!=="single") markReq(f.offerMax,t(f.offerMax)&&!hi);
   markReq(f.assessed,t(f.assessed)&&!f.assessed.value);
@@ -1990,24 +1994,26 @@ function pageOfferNew(qs){
   var maxInit=parseMoney(sn("offerMax"));
   var freCt=FREELANCE_FAMILY.indexOf(ctSel)>=0;
   var pctE=pctVsGross(expInit,lgInit), pctMin=pctVsGross(minInit,lgInit), pctMax=pctVsGross(maxInit,lgInit);
-  h+='<fieldset><legend>C · Proposed offer</legend><div class="frow3">'+
-    field("Offer type",'<select class="select" name="offerType" id="f-offerType"><option value="range"'+(!single?" selected":"")+'>Range</option><option value="single"'+(single?" selected":"")+'>Single number</option></select><div class="hint">Single number: one Offer plan field. Range: Offer plan min + max.</div>')+
-    field("Last salary — gross (optional) "+prd("OA-04"),'<input class="input money" name="lastGross" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(sn("lastGross"))+'" placeholder="e.g. 7.800.000"><div class="hint">At least one of gross / net is required; both are allowed. Type digits only — thousand separators are added as you type. % uses last salary gross.</div>')+
-    field("Last salary — net (optional) "+prd("OA-04"),'<input class="input money" name="lastNet" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(sn("lastNet"))+'" placeholder="e.g. 7.000.000">')+'</div>'+
-    '<div class="frow3">'+
-    '<div class="field"><span class="label">Expected salary — gross (optional)</span><div class="num-pct"><input class="input money" name="expectedGross" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(sn("expectedGross"))+'" placeholder="e.g. 9.000.000"><span class="badge pct-chip '+pctE.cls+'" id="pct-expected" title="vs last salary gross">'+pctE.txt+'</span></div><div class="hint">Candidate expectation — shown to approvers in the offer summary. % is automatic vs last salary gross.</div></div>'+
-    '<div class="field" id="fld-offerMin"><span class="label">Offer plan <span id="lbl-offerMinTxt">'+(single?"(single number)":"min")+'</span> '+prd("GS-02")+'</span><div class="num-pct"><input class="input money" name="offerMin" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(sn("offerMin"))+'" placeholder="e.g. 8.900.000"><span class="badge pct-chip '+pctMin.cls+'" id="pct-offerMin" title="vs last salary gross">'+pctMin.txt+'</span></div></div>'+
-    '<div class="field" id="fld-offerMax" style="'+(single?"display:none":"")+'"><span class="label">Offer plan max</span><div class="num-pct"><input class="input money" name="offerMax" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(sn("offerMax"))+'" placeholder="e.g. 9.300.000" data-fmax="1"><span class="badge pct-chip '+pctMax.cls+'" id="pct-offerMax" title="vs last salary gross">'+pctMax.txt+'</span></div></div>'+
+  h+='<fieldset><legend>C · Proposed offer</legend>'+
+    field("Offer type *",'<select class="select" name="offerType" id="f-offerType"><option value="range"'+(!single?" selected":"")+'>Range</option><option value="single"'+(single?" selected":"")+'>Single number</option></select><div class="hint">Single number: one Offer plan field. Range: Offer plan min + max.</div>')+
+    '<div class="frow">'+
+    field("Last salary — gross * "+prd("OA-04"),'<input class="input money" name="lastGross" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(sn("lastGross"))+'" placeholder="e.g. 7.800.000"><div class="hint">Required. Type digits only — thousand separators are added as you type. % uses last salary gross.</div>')+
+    field("Last salary — net (optional) "+prd("OA-04"),'<input class="input money" name="lastNet" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(sn("lastNet"))+'" placeholder="e.g. 7.000.000">')+
     '</div>'+
-    '<div class="frow3">'+
-    field("Assessed grade (= grade recommendation) "+prd("GS-04","OA-05"),'<select class="select" name="assessed"><option value="">Select…</option>'+GRADES.map(function(g){return '<option value="'+g+'"'+(g===sn("assessed","B2")?" selected":"")+'>'+g+'</option>';}).join("")+'</select><div class="hint">One input for both — the assessed grade is also the grade recommendation (OA-05).</div>')+
+    '<div class="field"><span class="label">Expected salary — gross *</span><div class="num-pct"><input class="input money" name="expectedGross" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(sn("expectedGross"))+'" placeholder="e.g. 9.000.000"><span class="badge pct-chip '+pctE.cls+'" id="pct-expected" title="vs last salary gross">'+pctE.txt+'</span></div><div class="hint">Candidate expectation — shown to approvers in the offer summary. % is automatic vs last salary gross.</div></div>'+
+    '<div class="frow">'+
+    '<div class="field" id="fld-offerMin"><span class="label">Offer plan <span id="lbl-offerMinTxt">'+(single?"(single number)":"min")+'</span> * '+prd("GS-02")+'</span><div class="num-pct"><input class="input money" name="offerMin" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(sn("offerMin"))+'" placeholder="e.g. 8.900.000"><span class="badge pct-chip '+pctMin.cls+'" id="pct-offerMin" title="vs last salary gross">'+pctMin.txt+'</span></div></div>'+
+    '<div class="field" id="fld-offerMax" style="'+(single?"display:none":"")+'"><span class="label">Offer plan max *</span><div class="num-pct"><input class="input money" name="offerMax" type="text" inputmode="numeric" autocomplete="off" value="'+fmtMoneyInput(sn("offerMax"))+'" placeholder="e.g. 9.300.000" data-fmax="1"><span class="badge pct-chip '+pctMax.cls+'" id="pct-offerMax" title="vs last salary gross">'+pctMax.txt+'</span></div></div>'+
+    '</div>'+
+    field("Assessed grade (= grade recommendation) * "+prd("GS-04","OA-05"),'<select class="select" name="assessed"><option value="">Select…</option>'+GRADES.map(function(g){return '<option value="'+g+'"'+(g===sn("assessed","B2")?" selected":"")+'>'+g+'</option>';}).join("")+'</select><div class="hint">One input for both — the assessed grade is also the grade recommendation (OA-05).</div>')+
+    '<div class="frow">'+
     field("ESOP?",'<select class="select" name="esopOn"'+(freCt?" disabled":"")+'><option value="no"'+(!esopOn?" selected":"")+'>No</option><option value="yes"'+(esopOn?" selected":"")+'>Yes</option></select>')+
-    '<div class="field" id="fld-esopAmount" style="'+(esopOn&&!freCt?"":"display:none")+'"><span class="label">ESOP amount (IDR)</span><input class="input money" name="esopAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 200.000.000" value="'+fmtMoneyInput(esopOn?sn2amt(vD.esop):"")+'"></div>'+
+    '<div class="field" id="fld-esopAmount" style="'+(esopOn&&!freCt?"":"display:none")+'"><span class="label">ESOP amount (IDR) *</span><input class="input money" name="esopAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 200.000.000" value="'+fmtMoneyInput(esopOn?sn2amt(vD.esop):"")+'"></div>'+
     '</div>'+
-    '<div class="frow3">'+
+    '<div class="frow">'+
     field("Sign-in bonus?",'<select class="select" name="signOnOn"'+(freCt?" disabled":"")+'><option value="no"'+(!signOnOn?" selected":"")+'>No</option><option value="yes"'+(signOnOn?" selected":"")+'>Yes</option></select>')+
-    '<div class="field" id="fld-signOnAmount" style="'+(signOnOn&&!freCt?"":"display:none")+'"><span class="label">Sign-in bonus amount (IDR)</span><input class="input money" name="signOnAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 15.000.000" value="'+fmtMoneyInput(signOnOn?sn2amt(vD.signOn):"")+'"></div>'+
-    '<div></div></div>'+
+    '<div class="field" id="fld-signOnAmount" style="'+(signOnOn&&!freCt?"":"display:none")+'"><span class="label">Sign-in bonus amount (IDR) *</span><input class="input money" name="signOnAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 15.000.000" value="'+fmtMoneyInput(signOnOn?sn2amt(vD.signOn):"")+'"></div>'+
+    '</div>'+
     field("Remarks",'<input class="input" name="remarks" placeholder="optional" value="'+sv("remarks")+'">')+
     '</fieldset>';
   h+='<fieldset><legend>D · Rationale to Offer '+prd("OA-05")+'</legend>'+
@@ -2640,7 +2646,10 @@ function submitOffer(cid,asDraft,draftId){
     if(!v.offerMin||!v.offerMax) errs.push("Proposed offer number is required.");
     if(v.offerMin&&v.offerMax&&v.offerMin>v.offerMax) errs.push("Offer min must be ≤ offer max.");
     if(!v.assessed) errs.push("Assessed grade is required (GS-04).");
-    if(!v.lastGross&&!v.lastNet) errs.push("Last salary is required — gross or net, at least one (OA-04).");
+    if(!v.lastGross) errs.push("Last salary gross is required (OA-04).");
+    if(!v.expectedGross) errs.push("Expected salary (gross) is required.");
+    if(FREELANCE_FAMILY.indexOf(v.contractType)<0&&f.esopOn.value==="yes"&&!parseMoney(f.esopAmount?f.esopAmount.value:"")) errs.push("ESOP amount is required when ESOP is set to Yes.");
+    if(FREELANCE_FAMILY.indexOf(v.contractType)<0&&f.signOnOn.value==="yes"&&!parseMoney(f.signOnAmount?f.signOnAmount.value:"")) errs.push("Sign-in bonus amount is required when the sign-in bonus is set to Yes.");
     if(!v.candidateType) errs.push("Candidate type is required (OA-11).");
     var freSub=FREELANCE_FAMILY.indexOf(v.contractType)>=0;
     if(!freSub&&!v.refcheckPassed) errs.push("Confirm that the reference check PASSED before submitting (OA-07) — a failed reference check means no offer is submitted.");
