@@ -160,8 +160,8 @@ body.norefs .prdf{display:none}
 .ladder .track{display:flex;height:30px;border-radius:8px;overflow:hidden;border:1px solid var(--border)}
 .ladder .seg{display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;color:#33415c;background:#eef2f8;border-right:1px solid #fff;position:relative;min-width:0;flex-direction:column;line-height:1.2}
 .ladder .seg.target{background:var(--secondary);color:var(--primary)}
-.ladder .seg .rng{font-weight:500;font-size:9px;opacity:.75}
-.ladder .mark{position:relative;height:18px}
+.ladder .seg .rng{font-weight:500;font-size:9px;opacity:.75;margin-top:2px}
+.ladder .mark{position:relative;height:20px;margin-bottom:10px}
 .ladder .mark .pin{position:absolute;top:0;transform:translateX(-50%);text-align:center;font-size:10px;color:var(--primary);font-weight:700;white-space:nowrap}
 .ladder .mark .pin:after{content:"";display:block;margin:1px auto 0;width:2px;height:9px;background:var(--primary)}
 .doc{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;background:#fff}
@@ -338,6 +338,7 @@ function $$(s, el){ return Array.prototype.slice.call((el||document).querySelect
 function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 var NF = new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0});
 function idr(n){ return n==null||n===""?"—":NF.format(n).replace(/\u00A0/g," "); }
+function usd(n){ return n==null||n===""?"—":"US$ "+Number(n).toLocaleString("en-US"); }
 function jt(n){ return n==null?"—":(n/1e6).toLocaleString("id-ID",{maximumFractionDigits:1})+"jt"; }
 function fmtD(iso){ if(!iso) return "—"; var d=new Date(iso); if(isNaN(d)) return iso;
   return d.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}); }
@@ -605,7 +606,7 @@ var OFFERS=[
  },
  {id:"OFR-0097",candidateId:"cand_andre",reqId:"REQ-2026-0141",hir:"HIR-141-1",fn:"Channel Operations",taOwner:"ta",status:"In Approval",createdAt:"2026-11-26T09:30",versions:[
    {no:1,id:"OFR-0097-V1",contractType:"PKWTT with ESOP",scenario:"standard",assessed:"E1",suggested:"E1",lastGross:55000000,offerMin:68000000,offerMax:68000000,final:null,
-    esop:{on:true,amount:250000000,note:"4-year vesting, 25% yearly"},signOn:{on:true,amount:15000000,note:"Paid on first payroll"},
+    esop:{on:true,amount:5000,note:"4-year vesting, 25% yearly"},signOn:{on:true,amount:15000000,note:"Paid on first payroll"},
     targetJoin:"2027-01-04",location:"DKI Jakarta",status:"In Approval",
     rationale:{challenges:"Executive-level searches average 6 weeks; this closed in 3.",revisit:"",core:"Ex-regional director with P&L of Rp180B; strong distributor network.",gradeRec:"E1 per executive band."},
     biz:{reason:"New headcount — regional GM role",workload:"8 provinces under this GM",impact:"H2 expansion plan at risk",automation:"—",projects:"2027 East expansion"},
@@ -724,6 +725,7 @@ function defaultRoute(){
 
 /* ── 8. Salary display helpers ────────────────────────────────── */
 function money(o,v){ return canSeeSalary(o)? idr(v) : '<span class="masked">Rp ••••••••</span> '+ic("lock",12); }
+function moneyUsd(o,v){ return canSeeSalary(o)? usd(v) : '<span class="masked">US$ ••••</span> '+ic("lock",12); }
 function jtMoney(o,v){ return canSeeSalary(o)? jt(v) : "•••"; }
 function salaryHiddenNote(){ return ["hm"].indexOf(state.role)>=0 ? '<div class="alert info">'+ic("lock")+'<div><b>Status-only access.</b> Salary figures are hidden for the Hiring Manager role (PRD §6, VS-01).</div></div>' : ""; }
 
@@ -1386,14 +1388,29 @@ function pageCandidate(id){
 
 /* ── 16. Offer detail body (shared by offer page & candidate tab) ── */
 function offerTimeline(o){
+  var hmV=("hm"===state.role); /* VS-01 (v0.4): the HM is status-only — audit details may carry salary figures/grades, so they are hidden */
+  function renderRows(list){
+    return list.map(function(a){
+      return '<div class="tl-item'+(a.action.indexOf("Approved")===0?"":" neutral")+'"><div class="b"><b>'+esc(a.action)+'</b>'+(a.detail&&!hmV?' <span class="mini">'+esc(a.detail)+'</span>':"")+'</div><div class="t">'+esc(a.actor)+' · '+fmtDT(a.ts)+'</div></div>';
+    }).join("");
+  }
   var rows=AUDIT.filter(function(a){ return a.offerRef===o.id; });
   /* AP-02 (v0.4): questions and answers are visible to everyone in the chain — not to the HM */
   if(state.role==="hm") rows=rows.filter(function(a){ return a.action.indexOf("Question")!==0; });
-  if(!rows.length) return '<div class="mini muted">No activity yet.</div>';
-  /* VS-01 (v0.4): the HM is status-only — audit details may carry salary figures/grades, so they are hidden */
-  var hmV=("hm"===state.role);
-  return '<div class="tl">'+rows.map(function(a){
-    return '<div class="tl-item'+(a.action.indexOf("Approved")===0?"":" neutral")+'"><div class="b"><b>'+esc(a.action)+'</b>'+(a.detail&&!hmV?' <span class="mini">'+esc(a.detail)+'</span>':"")+'</div><div class="t">'+esc(a.actor)+' · '+fmtDT(a.ts)+'</div></div>'; }).join("")+'</div>';
+  /* Resubmitted offers (cancelled → resubmit as a new offer): keep the previous offer's
+     approval history visible on the timeline — CURRENT offer first (newest at top),
+     then the previous offer's approvals below, so reading top-down follows the chronology. */
+  var prevTail="";
+  if(o.resubmitOf){
+    var prev=AUDIT.filter(function(a){ return a.offerRef===o.resubmitOf; });
+    if(state.role==="hm") prev=prev.filter(function(a){ return a.action.indexOf("Question")!==0; });
+    if(prev.length){
+      prevTail='<div class="sep"></div><div class="mini mb8"><b>Previous offer — '+esc(o.resubmitOf)+' (cancelled)</b> · approvals before the resubmit:</div>'+
+        '<div class="tl" style="opacity:.72">'+renderRows(prev)+'</div>';
+    }
+  }
+  if(!rows.length&&!prevTail) return '<div class="mini muted">No activity yet.</div>';
+  return '<div class="tl">'+(rows.length?renderRows(rows):'<div class="mini muted">No activity yet.</div>')+'</div>'+prevTail;
 }
 function isPendingApprover(o){ var p=pendingStep(o); return p&&p.role===state.role; }
 function taOwns(o){ return state.role==="ta"&&o.taOwner==="ta"; }
@@ -1530,7 +1547,7 @@ function versionCardHtml(o,ver,isCur,hideDup){
     (ver.final?'<dt>Final (verbal)</dt><dd>'+money(o,ver.final)+'</dd>':"")+
     (hideDup?"":'<dt>% increase</dt><dd>'+(canMoney?increaseTxt(ver):"••")+'</dd>')+
     '<dt>Potential/target join</dt><dd>'+fmtD(ver.targetJoin)+'</dd>'+
-    ((ver.esop&&ver.esop.on)?'<dt>ESOP</dt><dd>'+money(o,ver.esop.amount)+' <span class="mini">'+esc(ver.esop.note)+'</span></dd>':"")+
+    ((ver.esop&&ver.esop.on)?'<dt>ESOP</dt><dd>'+moneyUsd(o,ver.esop.amount)+' <span class="mini">'+esc(ver.esop.note)+'</span></dd>':"")+
     ((ver.signOn&&ver.signOn.on)?'<dt>Sign-on bonus</dt><dd>'+money(o,ver.signOn.amount)+' <span class="mini">'+esc(ver.signOn.note)+'</span></dd>':"")+
     '</dl>';
   var fl=flagChips(ver); if(fl) h+='<div class="flags">'+fl+' <span class="mini">Flags shown to all approvers '+prd("GS-05")+'</span></div>';
@@ -1662,7 +1679,7 @@ function pageOfferBody(o,embedded){
         '<dt>First day</dt><dd>'+fmtD(l.firstDay)+(l.contractEnd&&l.contractEnd!=="—"?' · contract ends '+fmtD(l.contractEnd):" · permanent")+'</dd>'+
         '<dt>Return date</dt><dd>'+fmtD(l.returnDate)+' <span class="mini">('+l.signingDays+' days)</span></dd>'+
         '<dt>Salary split</dt><dd>'+(canMoney?"Basic "+idr(l.basic)+" · Meal "+idr(l.meal)+" · Transport "+idr(l.transport)+" (gross "+idr(l.gross)+")":"•••")+'</dd>'+
-        (l.esop?"<dt>ESOP</dt><dd>"+idr(l.esop)+"</dd>":"")+
+        (l.esop?"<dt>ESOP</dt><dd>"+(canMoney?usd(l.esop):"•••")+"</dd>":"")+
         (l.remarks?"<dt>Remarks</dt><dd>"+esc(l.remarks)+"</dd>":"")+
         '<dt>CC (by grade)</dt><dd class="mini">'+l.cc.map(esc).join("<br>")+'</dd></dl>'+
         '<div class="flex mt8"><button class="btn btn-outline btn-sm" data-action="preview-letter" data-id="'+o.id+'" data-l="'+l.id+'">'+ic("eye")+' Preview PDF</button>'+
@@ -2011,7 +2028,7 @@ function pageOfferNew(qs){
     field("Assessed grade (= grade recommendation) * "+prd("GS-04","OA-05"),'<select class="select" name="assessed" style="width:auto;min-width:120px"><option value="">Select…</option>'+GRADES.map(function(g){return '<option value="'+g+'"'+(g===sn("assessed","B2")?" selected":"")+'>'+g+'</option>';}).join("")+'</select><div class="hint">One input for both — the assessed grade is also the grade recommendation (OA-05).</div>')+
     '<div class="frow">'+
     field("ESOP?",'<select class="select" name="esopOn"'+(freCt?" disabled":"")+'><option value="no"'+(!esopOn?" selected":"")+'>No</option><option value="yes"'+(esopOn?" selected":"")+'>Yes</option></select>')+
-    '<div class="field" id="fld-esopAmount" style="'+(esopOn&&!freCt?"":"display:none")+'"><span class="label">ESOP amount (IDR) *</span><input class="input money" name="esopAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 200.000.000" value="'+fmtMoneyInput(esopOn?sn2amt(vD.esop):"")+'"></div>'+
+    '<div class="field" id="fld-esopAmount" style="'+(esopOn&&!freCt?"":"display:none")+'"><span class="label">ESOP amount (USD) *</span><input class="input money" name="esopAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 5.000" value="'+fmtMoneyInput(esopOn?sn2amt(vD.esop):"")+'"></div>'+
     '</div>'+
     '<div class="frow">'+
     field("Sign-in bonus?",'<select class="select" name="signOnOn"'+(freCt?" disabled":"")+'><option value="no"'+(!signOnOn?" selected":"")+'>No</option><option value="yes"'+(signOnOn?" selected":"")+'>Yes</option></select>')+
@@ -2158,7 +2175,7 @@ function pageLetter(id){
     '<dt>Gross salary</dt><dd>'+idr(v.final)+' '+ic("lock",12)+'</dd>'+
     (isFlat?'<dt>Allowance</dt><dd class="mini">Gross only — no meal/transport for '+esc(grp==="INTERN"?"Internship":"Freelance")+'</dd>':
       '<dt>Basic salary</dt><dd>'+idr(v.final-meal-trans)+' <span class="mini">= gross − meal − transport</span></dd><dt>Meal allowance</dt><dd>'+idr(meal)+'</dd><dt>Transport allowance</dt><dd>'+idr(trans)+'</dd>')+
-    (grp==="PKWTT_ESOP"?'<dt>ESOP</dt><dd>'+(v.esop&&v.esop.on?idr(v.esop.amount):"—")+' <span class="mini">from offer</span></dd>':"")+'</dl>'+
+    (grp==="PKWTT_ESOP"?'<dt>ESOP</dt><dd>'+(v.esop&&v.esop.on?usd(v.esop.amount):"—")+' <span class="mini">from offer (USD)</span></dd>':"")+'</dl>'+
     '<div class="sep"></div><div class="frow3"><div><span class="label">Offer return date</span><b id="l-return">—</b><div class="mini">= offer date + signing duration</div></div>'+
     '<div><span class="label">Contract end date</span><b id="l-end">—</b><div class="mini">= first day + duration + adjustment − 1 day</div></div>'+
     '<div><span class="label">Candidate</span><b>'+esc(c.name)+'</b><div class="mini">'+esc(c.pos)+' · '+esc(o.fn)+'</div></div></div></fieldset>';
@@ -2286,7 +2303,7 @@ function letterBodyHtml(o,l){
     (grp==="PKWT"?'<tr><th>Contract Period</th><td>'+esc(String(l.contractMonths||"—"))+' months, unless renewed or ended earlier in accordance with the PKWT agreement and prevailing law.</td></tr><tr><th>Contract Renewal</th><td>Renewal is not automatic and is subject to performance and business needs. Total PKWT duration will not exceed 5 years per PP No. 35/2021.</td></tr>':'<tr><th>Probation</th><td>The first 3 (three) months constitute a probationary period; either party may end employment with written notice.</td></tr>')+
     '</table>';
   var comp='<h2>Compensation &amp; Benefits</h2><p><b>Gross salary of IDR '+idr(l.gross)+' per month</b>, comprising:</p><ul style="margin:4px 0 8px 18px"><li>Basic Salary: IDR '+idr(l.basic)+'</li><li>Meal Allowance: IDR '+idr(l.meal)+'</li><li>Transportation Allowance: IDR '+idr(l.transport)+'</li></ul>'+
-    '<p class="mini">Salary is stated gross; PPh 21 is borne by the candidate and withheld monthly. Payday is the 25th. THR is 1 month’s wage per prevailing regulations (prorated for 1–12 months of service).'+(isEsop?' <b>ESOP of USD $ '+esc(String(l.esop||"5,000"))+'</b> with a 4-year vesting period and 1-year cliff; full details are provided separately.':'')+'</p>'+
+    '<p class="mini">Salary is stated gross; PPh 21 is borne by the candidate and withheld monthly. Payday is the 25th. THR is 1 month’s wage per prevailing regulations (prorated for 1–12 months of service).'+(isEsop?' <b>ESOP of '+usd(l.esop||5000)+'</b> with a 4-year vesting period and 1-year cliff; full details are provided separately.':'')+'</p>'+
     '<p class="mini">Employee benefits: 12 working days annual leave (accrued monthly, usable from month 3), public holidays, BPJS Ketenagakerjaan (JKK, JKM, JHT, JP), BPJS Kesehatan, and private medical insurance.</p>';
   var intro=grp==="PKWT"?
     '<p>We are thrilled to offer you the <b>'+pos+'</b> position at PT Astro Technologies Indonesia (“Astro” or the “Company”). This offer is for fixed-term employment under a Perjanjian Kerja Waktu Tertentu (PKWT); no probationary period applies and you are engaged for the full contract term.</p>':
